@@ -33,7 +33,7 @@ jobs:
           done
           # File di prova: un set reso incompleto di proposito e un file sconosciuto
           FIRST=$(unzip -Z1 build/freeroms/circus.zip | head -1)
-          zip -q -d build/freeroms/circus.zip "$FIRST" && echo "circus: rimosso $FIRST
+          zip -q -d build/freeroms/circus.zip "$FIRST" && echo "circus: rimosso $FIRST"
           echo "non sono una rom" > build/freeroms/note-utente.bin
           ls -la build/freeroms
 
