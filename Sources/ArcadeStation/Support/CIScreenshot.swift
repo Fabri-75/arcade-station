@@ -17,7 +17,22 @@ enum CIScreenshot {
         window?.setContentSize(NSSize(width: 1440, height: 900))
         window?.center()
 
-        if let romDir = argument("--ci-romdir") {
+        if let dl = argument("--ci-download") {
+            // Usa lo stesso codice di download dell'app, poi scansiona la cartella.
+            FreeGames.download(into: URL(fileURLWithPath: dl, isDirectory: true), progress: { _, _ in }) { result in
+                print("CI download: scaricati=\(result.downloaded.count) presenti=\(result.alreadyPresent.count) falliti=\(result.failed) errore=\(result.lastError ?? "-")")
+                scanAndShoot(romDir: dl, library: library, window: window, outputPath: outputPath)
+            }
+        } else if let romDir = argument("--ci-romdir") {
+            scanAndShoot(romDir: romDir, library: library, window: window, outputPath: outputPath)
+        } else {
+            library.loadPreviewCatalog()
+            if let first = library.games.first { library.toggleFavorite(first) }
+            selectAndShoot(library: library, window: window, outputPath: outputPath, select: 1, cleanup: true)
+        }
+    }
+
+    private static func scanAndShoot(romDir: String, library: LibraryStore, window: NSWindow?, outputPath: String) {
             do {
                 let catalog = try GameCatalog.loadBundled()
                 print("CI catalogo: fbneo=\(catalog.fbneo.count) mame=\(catalog.mame.count) c64=\(catalog.c64.count)")
@@ -34,11 +49,6 @@ enum CIScreenshot {
                 for g in library.games { print("CI gioco: \(g.setName ?? g.id) | \(g.title) | \(g.year ?? "-") | \(g.genre.rawValue) | \(g.emulator.rawValue) | \(g.status.rawValue)") }
                 selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
             }
-        } else {
-            library.loadPreviewCatalog()
-            if let first = library.games.first { library.toggleFavorite(first) }
-            selectAndShoot(library: library, window: window, outputPath: outputPath, select: 1, cleanup: true)
-        }
     }
 
     private static func selectAndShoot(library: LibraryStore, window: NSWindow?, outputPath: String, select: Int, cleanup: Bool) {

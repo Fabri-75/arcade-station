@@ -47,7 +47,12 @@ final class LibraryStore {
         workQueue.async { [weak self] in
             guard let self = self else { return }
             if self.catalog == nil {
-                do { self.catalog = try GameCatalog.loadBundled() } catch {
+                do {
+                    let c = try GameCatalog.loadBundled()
+                    self.catalog = c
+                    AppLog.write("Catalogo caricato: fbneo=\(c.fbneo.count) mame=\(c.mame.count) c64=\(c.c64.count)")
+                } catch {
+                    AppLog.write("Catalogo NON caricato: \(error) (bundle: \(Bundle.main.bundlePath))")
                     self.catalog = GameCatalog.empty
                     DispatchQueue.main.async { self.catalogError = "Catalogo giochi non trovato nell'app: solo i giochi C64 verranno riconosciuti per nome." }
                 }
@@ -59,6 +64,8 @@ final class LibraryStore {
                 lastPost = Date()
                 DispatchQueue.main.async { self.scanFraction = fraction; self.postProgress(fraction, item) }
             }
+            let r = result.report
+            AppLog.write("Scansione \(folders.map { $0.path }): pronti=\(r.playable) incompleti=\(r.incomplete) senzaBIOS=\(r.missingBios) nonverificabili=\(r.unverified) nonriconosciuti=\(r.unrecognized.count) errori=\(r.errors)")
             DispatchQueue.main.async {
                 let preview = self.games.filter { $0.isPreview }
                 self.isScanning = false

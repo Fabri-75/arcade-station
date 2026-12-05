@@ -55,6 +55,12 @@ enum MainMenuBuilder {
         devItem.submenu = devMenu
         main.addItem(devItem)
 
+        // Aiuto
+        let helpItem = NSMenuItem()
+        let helpMenu = NSMenu(title: "Aiuto")
+        helpMenu.addItem(withTitle: "Mostra registro", action: #selector(AppDelegate.showLog(_:)), keyEquivalent: "")
+        helpItem.submenu = helpMenu
+
         // Finestra
         let winItem = NSMenuItem()
         let winMenu = NSMenu(title: "Finestra")
@@ -62,6 +68,8 @@ enum MainMenuBuilder {
         winItem.submenu = winMenu
         main.addItem(winItem)
         NSApp.windowsMenu = winMenu
+        main.addItem(helpItem)
+        NSApp.helpMenu = helpMenu
 
         return main
     }

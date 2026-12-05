@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         NSApp.mainMenu = MainMenuBuilder.build()
+        let info = ProcessInfo.processInfo
+        AppLog.write("Avvio ARCADE STATION \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "?") su macOS \(info.operatingSystemVersionString), bundle \(Bundle.main.bundlePath)")
         library.load()
         controllers.start()
 
@@ -37,6 +39,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openRomManager(_ sender: Any?) {
         mainWindowController?.libraryViewController.openRomManager()
     }
+
+    @objc func showLog(_ sender: Any?) { AppLog.reveal() }
 
     @objc func downloadFreeGames(_ sender: Any?) {
         mainWindowController?.libraryViewController.downloadFreeGames()

@@ -13,10 +13,11 @@ enum AppPaths {
     static var userDataFile: URL { supportDirectory.appendingPathComponent("userdata.json") }
     static var scanReportFile: URL { supportDirectory.appendingPathComponent("scan-report.json") }
 
-    /// Cartella ROM proposta di default: ~/Documents/ARCADE STATION/ROM
+    /// Cartella ROM proposta di default: ~/ARCADE STATION/ROM
+    /// (non in Documenti/Scrivania/Download, che su Catalina richiedono un permesso di privacy).
     static var defaultRomFolder: URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent("ARCADE STATION", isDirectory: true).appendingPathComponent("ROM", isDirectory: true)
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("ARCADE STATION", isDirectory: true).appendingPathComponent("ROM", isDirectory: true)
     }
 }
 

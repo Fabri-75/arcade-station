@@ -25,23 +25,16 @@ jobs:
       - name: Compila .app (universale, target 10.15)
         run: scripts/build_app.sh
 
-      - name: Giochi gratuiti mamedev.org per il test reale
-        run: |
-          mkdir -p build/freeroms
-          for g in alienar circus crash fax fireone gridlee hardhat ripcord robby robotbwl sidetrac spectar starfire supertnk targ teetert victory; do
-            curl -sfL --retry 2 -o "build/freeroms/$g.zip" "https://www.mamedev.org/roms/$g/$g.zip" || echo "download fallito: $g"
-          done
-          # File di prova: un set reso incompleto di proposito e un file sconosciuto
-          FIRST=$(unzip -Z1 build/freeroms/circus.zip | head -1)
-          zip -q -d build/freeroms/circus.zip "$FIRST" && echo "circus: rimosso $FIRST"
-          echo "non sono una rom" > build/freeroms/note-utente.bin
-          ls -la build/freeroms
+      - name: Cartella ROM di prova con un file sconosciuto
+        run: mkdir -p build/freeroms && echo "non sono una rom" > build/freeroms/note-utente.bin
 
       - name: Avvio di prova (interfaccia)
         run: scripts/ci_run_app.sh "$PWD/build/screenshot-ui.png"
 
-      - name: Avvio di prova (scansione reale)
-        run: scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-romdir "$PWD/build/freeroms"
+      - name: Avvio di prova (download giochi gratuiti dall'app + scansione reale)
+        run: |
+          scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-download "$PWD/build/freeroms"
+          echo "--- registro dell'app ---"; cat ~/Library/Logs/ArcadeStation/arcadestation.log
 
       - name: Screenshot nel log (per la revisione remota)
         run: |
