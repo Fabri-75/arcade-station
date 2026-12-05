@@ -48,7 +48,7 @@ final class GameCardItem: NSCollectionViewItem {
             statusBadge.leadingAnchor.constraint(equalTo: cover.leadingAnchor),
             statusBadge.trailingAnchor.constraint(equalTo: cover.trailingAnchor),
             statusBadge.bottomAnchor.constraint(equalTo: cover.bottomAnchor),
-            statusBadge.heightAnchor.constraint(equalToConstant: 22),
+            statusBadge.heightAnchor.constraint(equalToConstant: 28),
         ])
         updateHighlight()
     }
