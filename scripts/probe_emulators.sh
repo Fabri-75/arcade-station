@@ -1,16 +1,17 @@
 #!/bin/bash
-# Probe Fase 6: quali driver joypad contengono le build di RetroArch compatibili con Catalina.
+# Probe: core PlayStation 1 / 2 per macOS x86_64 e versione minima di macOS.
 set -uo pipefail
 W=$(mktemp -d); cd "$W"
-for v in x86_64 universal; do
-  echo "################ RetroArch 1.22.2 $v"
-  curl -sfL -o ra-$v.dmg "https://buildbot.libretro.com/stable/1.22.2/apple/osx/$v/RetroArch.dmg" || { echo "non disponibile"; continue; }
-  MP=$(hdiutil attach -nobrowse -readonly ra-$v.dmg | tail -1 | awk -F'\t' '{print $NF}')
-  ls "$MP"; APP=$(ls -d "$MP"/*.app | head -1); B="$APP/Contents/MacOS/$(defaults read "$APP/Contents/Info" CFBundleExecutable)"
-  echo "binario: $B"; lipo -info "$B"
-  for a in x86_64 arm64; do vtool -arch $a -show-build "$B" 2>/dev/null | grep -E "minos|platform" | sed "s/^/$a /"; done
-  otool -arch x86_64 -L "$B" 2>/dev/null | grep -iE "GameController|IOKit|SDL" 
-  echo "-- stringhe driver joypad:"; strings -a "$B" | grep -xE "mfi|hid|sdl2|null" | sort | uniq -c
-  strings -a "$B" | grep -E "mFi Controller|\[MFI\]|network_remote_enable|Found joypad driver|input_joypad_driver" | sort -u | head
-  hdiutil detach "$MP" -quiet
+minos() { otool -arch x86_64 -l "$1" 2>/dev/null | grep -A4 -E "LC_VERSION_MIN_MACOSX|LC_BUILD_VERSION" | grep -E "version|minos" | head -1; }
+for c in pcsx_rearmed mednafen_psx swanstation pcsx2 play; do
+  echo "== core $c"
+  if curl -sfL -o c.zip "https://buildbot.libretro.com/nightly/apple/osx/x86_64/latest/${c}_libretro.dylib.zip"; then
+    unzip -oq c.zip; f=${c}_libretro.dylib; ls -la $f; lipo -info $f; echo "minimo: $(minos $f)"
+    otool -L $f | grep -vE "libSystem|libc\+\+|/usr/lib/libobjc|libz" | head -8
+  else echo "non disponibile"; fi
 done
+echo "== PCSX2 standalone (ultime release macOS)"
+curl -s https://api.github.com/repos/PCSX2/pcsx2/releases?per_page=5 | python3 -c "
+import json,sys
+for r in json.load(sys.stdin):
+    print(r['tag_name'], [a['name'] for a in r['assets'] if 'macos' in a['name'].lower()])" 
