@@ -3,7 +3,10 @@ import AppKit
 /// Card della griglia: copertina + titolo + anno/genere, con alone al passaggio e alla selezione.
 final class GameCardItem: NSCollectionViewItem {
     static let identifier = NSUserInterfaceItemIdentifier("GameCardItem")
-    static let size = NSSize(width: 190, height: 300)
+    static let minWidth: CGFloat = 180
+    static let maxWidth: CGFloat = 230
+    /// Altezza della card per una certa larghezza (copertina 4:5 + titolo + dati).
+    static func height(forWidth w: CGFloat) -> CGFloat { (w - 16) * 1.25 + 66 }
 
     private let cover = CoverView()
     private let titleLabel = Theme.label("", font: Theme.body(14, weight: .bold))
@@ -21,7 +24,9 @@ final class GameCardItem: NSCollectionViewItem {
         view = root
 
         statusBadge.wantsLayer = true
-        statusBadge.layer?.cornerRadius = 4
+        statusBadge.layer?.cornerRadius = 0
+        favoriteBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+        favoriteBadge.setContentHuggingPriority(.required, for: .horizontal)
         statusBadge.drawsBackground = false
         statusBadge.alignment = .center
 
@@ -30,17 +35,20 @@ final class GameCardItem: NSCollectionViewItem {
             cover.topAnchor.constraint(equalTo: root.topAnchor, constant: 8),
             cover.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 8),
             cover.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -8),
-            cover.heightAnchor.constraint(equalToConstant: 232),
+            cover.heightAnchor.constraint(equalTo: cover.widthAnchor, multiplier: 1.25),
             titleLabel.topAnchor.constraint(equalTo: cover.bottomAnchor, constant: 8),
             titleLabel.leadingAnchor.constraint(equalTo: cover.leadingAnchor),
-            titleLabel.trailingAnchor.constraint(equalTo: cover.trailingAnchor),
+            titleLabel.trailingAnchor.constraint(equalTo: favoriteBadge.leadingAnchor, constant: -4),
             metaLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
             metaLabel.leadingAnchor.constraint(equalTo: cover.leadingAnchor),
             metaLabel.trailingAnchor.constraint(equalTo: cover.trailingAnchor),
-            favoriteBadge.topAnchor.constraint(equalTo: cover.topAnchor, constant: 4),
-            favoriteBadge.trailingAnchor.constraint(equalTo: cover.trailingAnchor, constant: -6),
-            statusBadge.topAnchor.constraint(equalTo: cover.topAnchor, constant: 8),
-            statusBadge.leadingAnchor.constraint(equalTo: cover.leadingAnchor, constant: 8),
+            favoriteBadge.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+            favoriteBadge.trailingAnchor.constraint(equalTo: cover.trailingAnchor),
+            // Striscia di stato sul fondo della copertina (l'anno resta nella riga dati).
+            statusBadge.leadingAnchor.constraint(equalTo: cover.leadingAnchor),
+            statusBadge.trailingAnchor.constraint(equalTo: cover.trailingAnchor),
+            statusBadge.bottomAnchor.constraint(equalTo: cover.bottomAnchor),
+            statusBadge.heightAnchor.constraint(equalToConstant: 22),
         ])
         updateHighlight()
     }
@@ -49,9 +57,9 @@ final class GameCardItem: NSCollectionViewItem {
         cover.game = game
         titleLabel.stringValue = game.title
         metaLabel.stringValue = [game.year, game.genre.displayName].compactMap { $0 }.joined(separator: " · ")
-        favoriteBadge.isHidden = !favorite
+        favoriteBadge.stringValue = favorite ? "★" : ""
         statusBadge.isHidden = game.status.isPlayable
-        statusBadge.stringValue = " \(game.status.displayName.uppercased()) "
+        statusBadge.stringValue = "⚠ \(game.status.displayName.uppercased())"
         statusBadge.layer?.backgroundColor = Theme.warning.cgColor
         view.toolTip = game.title
     }

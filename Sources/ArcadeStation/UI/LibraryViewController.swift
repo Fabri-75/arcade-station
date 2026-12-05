@@ -146,7 +146,7 @@ final class LibraryViewController: NSViewController {
         area.translatesAutoresizingMaskIntoConstraints = false
 
         let layout = NSCollectionViewFlowLayout()
-        layout.itemSize = GameCardItem.size
+        layout.itemSize = NSSize(width: GameCardItem.minWidth, height: GameCardItem.height(forWidth: GameCardItem.minWidth))
         layout.minimumInteritemSpacing = 18
         layout.minimumLineSpacing = 22
         layout.sectionInset = NSEdgeInsets(top: 12, left: 8, bottom: 30, right: 8)
@@ -198,6 +198,22 @@ final class LibraryViewController: NSViewController {
             [weak self] _ in self?.reload(keepSelection: true)
         }
         reload(keepSelection: false)
+    }
+
+    /// Allarga le card per riempire la riga senza buchi tra le colonne.
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard let layout = collectionView.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
+        let available = scrollView.contentSize.width - layout.sectionInset.left - layout.sectionInset.right - 1
+        guard available > 0 else { return }
+        let spacing = layout.minimumInteritemSpacing
+        var columns = max(1, Int((available + spacing) / (GameCardItem.minWidth + spacing)))
+        var width = (available - spacing * CGFloat(columns - 1)) / CGFloat(columns)
+        let widerWidth = (available - spacing * CGFloat(columns)) / CGFloat(columns + 1)
+        if width > GameCardItem.maxWidth && widerWidth >= GameCardItem.minWidth { columns += 1; width = widerWidth }
+        width = floor(max(GameCardItem.minWidth, width))
+        let size = NSSize(width: width, height: GameCardItem.height(forWidth: width))
+        if layout.itemSize != size { layout.itemSize = size }
     }
 
     override func viewDidAppear() {
