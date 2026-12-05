@@ -52,7 +52,18 @@ enum CIScreenshot {
                     let games = wanted.compactMap { w in library.games.first { $0.setName == w || $0.title == w || ($0.romPath ?? "").hasSuffix("/" + w) } }
                     print("CI gioco da avviare: \(games.map { $0.title })")
                     playSequentially(games, launcher: launcher, shotsDir: shots) {
-                        selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                        // Prova del pulsante "Chiudi il gioco": avvio normale, chiusura dopo 10 s.
+                        guard let g = games.first else {
+                            selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false); return
+                        }
+                        launcher.launch(g) { outcome in
+                            print("CI chiusura: \(g.title) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
+                            selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                            print("CI chiusura: il velo 'in gioco' è \(launcher.isRunning ? "attivo" : "NON attivo"), invio chiusura")
+                            launcher.stop()
+                        }
                     }
                 } else {
                     selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)

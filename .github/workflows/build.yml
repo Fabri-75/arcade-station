@@ -48,6 +48,7 @@ jobs:
           scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-download "$PWD/build/freeroms" \
             --ci-play "gridlee,robby,supertnk,arcade-station-test.prg" --ci-play-dir "$PWD/build/gameshots"
           echo "--- registro dell'app ---"; cat ~/Library/Logs/ArcadeStation/arcadestation.log
+          grep -E "Chiusura gioco" ~/Library/Logs/ArcadeStation/arcadestation.log || true
           echo "--- registro emulatore (ultima partita) ---"; grep -E "ERROR|WARN|Content|Core\]|Screenshot" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -40 || true
           echo "--- file in Documents? ---"
           if [ -e ~/Documents/RetroArch ]; then find ~/Documents/RetroArch | head; echo "ERRORE: RetroArch ha scritto in Documents"; exit 1; else echo "nessuno (ok)"; fi

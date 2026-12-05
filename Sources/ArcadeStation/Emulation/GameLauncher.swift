@@ -76,8 +76,11 @@ final class GameLauncher {
     /// Chiude il gioco in corso (comando QUIT a RetroArch, poi terminazione forzata se serve).
     func stop() {
         guard let p = process, p.isRunning else { return }
+        AppLog.write("Chiusura gioco: comando QUIT a RetroArch")
         RetroArchCommand.send("QUIT")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if p.isRunning { p.terminate() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            if p.isRunning { AppLog.write("Chiusura gioco: RetroArch non ha risposto, terminazione forzata"); p.terminate() }
+        }
     }
 
     private func finish(_ game: Game, code: Int32, error: String?, completion: (Outcome) -> Void) {
