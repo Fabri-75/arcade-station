@@ -31,7 +31,7 @@ enum Platform: String, CaseIterable, Codable {
 }
 
 /// Emulatore (core) che esegue il gioco.
-enum EmulatorKind: String, Codable {
+enum EmulatorKind: String, Codable, CaseIterable {
     case fbneo
     case mame          // MAME 2003-Plus
     case vice          // VICE, Commodore 64

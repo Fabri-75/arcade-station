@@ -20,13 +20,45 @@ final class ControllerSettingsTests: XCTestCase {
         XCTAssertEqual(Array(p[16..<18]), [1, 0])       // stato
     }
 
-    func testQuitCombos() {
-        func bits(_ p: [ControllerBridge.Pad]) -> UInt16 { p.reduce(0) { $0 | 1 << UInt16($1.rawValue) } }
-        XCTAssertEqual(ControllerBridge.quitComboHoldTime(state: bits([.start, .select]), combo: .optionsShare), 1.0)
-        XCTAssertNil(ControllerBridge.quitComboHoldTime(state: bits([.start]), combo: .optionsShare))
-        XCTAssertEqual(ControllerBridge.quitComboHoldTime(state: bits([.start]), combo: .holdOptions), 2.0)
-        XCTAssertNil(ControllerBridge.quitComboHoldTime(state: bits([.start, .b]), combo: .holdOptions))
-        XCTAssertNil(ControllerBridge.quitComboHoldTime(state: bits([.start, .select]), combo: .none))
-        XCTAssertEqual(ControllerBridge.quitComboHoldTime(state: bits([.l3, .r3]), combo: .l3r3), 0.5)
+    func testQuitCombosUsePhysicalButtons() {
+        func bits(_ p: [PadButton]) -> UInt16 { p.reduce(0) { $0 | $1.bit } }
+        XCTAssertEqual(ControllerBridge.quitComboHoldTime(physical: bits([.options, .share]), combo: .optionsShare), 1.0)
+        XCTAssertNil(ControllerBridge.quitComboHoldTime(physical: bits([.options]), combo: .optionsShare))
+        XCTAssertEqual(ControllerBridge.quitComboHoldTime(physical: bits([.options]), combo: .holdOptions), 2.0)
+        XCTAssertNil(ControllerBridge.quitComboHoldTime(physical: bits([.options, .cross]), combo: .holdOptions))
+        XCTAssertNil(ControllerBridge.quitComboHoldTime(physical: bits([.options, .share]), combo: .none))
+        XCTAssertEqual(ControllerBridge.quitComboHoldTime(physical: bits([.l3, .r3]), combo: .l3r3), 0.5)
+    }
+
+    func testStandardMapping() {
+        let m = ButtonMapping.standard
+        let s = m.retroState(physical: PadButton.cross.bit | PadButton.share.bit | PadButton.left.bit)
+        XCTAssertEqual(s, 1 << 0 | 1 << 2 | 1 << 6) // B, SELECT, LEFT
+    }
+
+    func testRemapAndDisable() {
+        var m = ButtonMapping.standard
+        m.assignments[.cross] = .some(.a)
+        m.assignments[.circle] = .some(nil)
+        XCTAssertEqual(m.retroState(physical: PadButton.cross.bit), 1 << 8)
+        XCTAssertEqual(m.retroState(physical: PadButton.circle.bit), 0)
+        let back = ButtonMapping(stored: m.stored)
+        XCTAssertEqual(back.retroState(physical: PadButton.cross.bit), 1 << 8)
+        XCTAssertEqual(back.retroState(physical: PadButton.circle.bit), 0)
+    }
+
+    func testProfileResolutionPrefersGameThenEmulator() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("profiles-\(UUID()).json")
+        let store = ControllerProfiles(file: url)
+        let game = Game(id: "arcade:sf2", title: "Street Fighter II", year: nil, manufacturer: nil, genre: .fighting, summary: "", emulator: .fbneo, status: .ok, romPath: nil, coverPath: nil)
+        XCTAssertEqual(store.resolve(for: game).scope, .standard)
+        store.set(.fighting6, for: .emulator(.fbneo))
+        XCTAssertEqual(store.resolve(for: game).scope, .emulator(.fbneo))
+        var custom = ButtonMapping.standard
+        custom.assignments[.cross] = .some(.start)
+        store.set(custom, for: .game(id: game.id, title: game.title))
+        XCTAssertEqual(store.resolve(for: game).mapping.retroState(physical: PadButton.cross.bit), 1 << 3)
+        store.remove(.game(id: game.id, title: game.title))
+        XCTAssertEqual(ControllerProfiles(file: url).resolve(for: game).scope, .emulator(.fbneo))
     }
 }

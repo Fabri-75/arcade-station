@@ -50,6 +50,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showLog(_ sender: Any?) { AppLog.reveal() }
+    private var controllerConfig: ControllerConfigWindowController?
+
+    @objc func openControllerConfig(_ sender: Any?) {
+        openControllerConfig(for: mainWindowController?.libraryViewController.selectedGame)
+    }
+
+    func openControllerConfig(for game: Game?) {
+        if controllerConfig == nil { controllerConfig = ControllerConfigWindowController() }
+        controllerConfig?.show(for: game)
+    }
+
     @objc func chooseQuitCombo(_ sender: NSMenuItem) {
         if let c = ControllerSettings.QuitCombo(rawValue: sender.tag) {
             ControllerSettings.quitCombo = c

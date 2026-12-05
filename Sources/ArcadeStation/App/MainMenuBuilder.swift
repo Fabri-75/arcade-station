@@ -50,6 +50,8 @@ enum MainMenuBuilder {
         // Controller
         let padItem = NSMenuItem()
         let padMenu = NSMenu(title: "Controller")
+        padMenu.addItem(withTitle: "Configura tasti…", action: #selector(AppDelegate.openControllerConfig(_:)), keyEquivalent: "k")
+        padMenu.addItem(.separator())
         padMenu.addItem(withTitle: "Uscita dal gioco con il controller:", action: nil, keyEquivalent: "")
         for combo in ControllerSettings.QuitCombo.allCases {
             let it = NSMenuItem(title: "   " + combo.title, action: #selector(AppDelegate.chooseQuitCombo(_:)), keyEquivalent: "")

@@ -509,6 +509,16 @@ extension LibraryViewController: GameDetailViewDelegate {
     func detailViewDidToggleFavorite(_ game: Game) {
         library.toggleFavorite(game)
     }
+
+    /// Gioco selezionato nella griglia (per aprire i tasti del controller dal menu).
+    var selectedGame: Game? {
+        guard let ip = collectionView.selectionIndexPaths.first, ip.item < visibleGames.count else { return nil }
+        return visibleGames[ip.item]
+    }
+
+    func detailViewDidRequestControls(_ game: Game) {
+        (NSApp.delegate as? AppDelegate)?.openControllerConfig(for: game)
+    }
 }
 
 /// Collection view che avvia il gioco con Invio o doppio clic.

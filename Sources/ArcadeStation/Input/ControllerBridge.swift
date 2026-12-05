@@ -24,6 +24,7 @@ final class ControllerBridge {
     private var changesSent = 0
     private var firstInputLogged = false
     private var observer: NSObjectProtocol?
+    private var mapping = ButtonMapping.standard
 
     init(launcher: GameLauncher) {
         self.launcher = launcher
@@ -39,6 +40,9 @@ final class ControllerBridge {
         if launcher.isRunning, timer == nil {
             lastState = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
+            let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
+            mapping = resolved.mapping
+            AppLog.write("Profilo tasti: \(resolved.scope.displayName)")
             let t = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in self?.poll() }
             RunLoop.main.add(t, forMode: .common)
             timer = t
@@ -62,26 +66,27 @@ final class ControllerBridge {
 
     // MARK: - Lettura
 
-    static func buttons(of gp: GCExtendedGamepad) -> UInt16 {
+    /// Stato fisico del pad (bit di PadButton). La levetta sinistra vale come croce direzionale.
+    static func physical(of gp: GCExtendedGamepad) -> UInt16 {
         var s: UInt16 = 0
-        func set(_ p: Pad, _ on: Bool) { if on { s |= 1 << UInt16(p.rawValue) } }
+        func set(_ b: PadButton, _ on: Bool) { if on { s |= b.bit } }
         let dead: Float = 0.5
         set(.up, gp.dpad.up.isPressed || gp.leftThumbstick.yAxis.value > dead)
         set(.down, gp.dpad.down.isPressed || gp.leftThumbstick.yAxis.value < -dead)
         set(.left, gp.dpad.left.isPressed || gp.leftThumbstick.xAxis.value < -dead)
         set(.right, gp.dpad.right.isPressed || gp.leftThumbstick.xAxis.value > dead)
-        set(.b, gp.buttonA.isPressed)        // Croce
-        set(.a, gp.buttonB.isPressed)        // Cerchio
-        set(.y, gp.buttonX.isPressed)        // Quadrato
-        set(.x, gp.buttonY.isPressed)        // Triangolo
-        set(.l, gp.leftShoulder.isPressed)
-        set(.r, gp.rightShoulder.isPressed)
+        set(.cross, gp.buttonA.isPressed)
+        set(.circle, gp.buttonB.isPressed)
+        set(.square, gp.buttonX.isPressed)
+        set(.triangle, gp.buttonY.isPressed)
+        set(.l1, gp.leftShoulder.isPressed)
+        set(.r1, gp.rightShoulder.isPressed)
         set(.l2, gp.leftTrigger.isPressed)
         set(.r2, gp.rightTrigger.isPressed)
         set(.l3, gp.leftThumbstickButton?.isPressed ?? false)
         set(.r3, gp.rightThumbstickButton?.isPressed ?? false)
-        set(.select, gp.buttonOptions?.isPressed ?? false) // SHARE
-        set(.start, gp.buttonMenu.isPressed)               // OPTIONS
+        set(.share, gp.buttonOptions?.isPressed ?? false)
+        set(.options, gp.buttonMenu.isPressed)
         return s
     }
 
@@ -91,7 +96,8 @@ final class ControllerBridge {
         var menuCombo = false
         for (user, c) in pads.enumerated() {
             guard let gp = c.extendedGamepad else { continue }
-            let now = ControllerBridge.buttons(of: gp)
+            let phys = ControllerBridge.physical(of: gp)
+            let now = mapping.retroState(physical: phys)
             let before = lastState[user] ?? 0
             if now != before {
                 if !firstInputLogged && now != 0 {
@@ -108,8 +114,8 @@ final class ControllerBridge {
                 lastState[user] = now
             }
             if user == 0 {
-                comboHeld = ControllerBridge.quitComboHoldTime(state: now, combo: ControllerSettings.quitCombo)
-                menuCombo = ControllerSettings.quitCombo != .l3r3 && ControllerBridge.has(now, [.l3, .r3])
+                comboHeld = ControllerBridge.quitComboHoldTime(physical: phys, combo: ControllerSettings.quitCombo)
+                menuCombo = ControllerSettings.quitCombo != .l3r3 && ControllerBridge.has(phys, [.l3, .r3])
             }
         }
         // Uscita dal gioco con la combinazione scelta (va tenuta premuta).
@@ -128,17 +134,18 @@ final class ControllerBridge {
         menuComboDown = menuCombo
     }
 
-    static func has(_ state: UInt16, _ pads: [Pad]) -> Bool {
-        pads.allSatisfy { state & (1 << UInt16($0.rawValue)) != 0 }
+    static func has(_ physical: UInt16, _ buttons: [PadButton]) -> Bool {
+        buttons.allSatisfy { physical & $0.bit != 0 }
     }
 
-    /// Tempo per cui tenere premuta la combinazione, oppure nil se non è premuta.
-    static func quitComboHoldTime(state: UInt16, combo: ControllerSettings.QuitCombo) -> Double? {
+    /// Tempo per cui tenere premuta la combinazione (tasti fisici, indipendenti dalla rimappatura),
+    /// oppure nil se non è premuta.
+    static func quitComboHoldTime(physical: UInt16, combo: ControllerSettings.QuitCombo) -> Double? {
         switch combo {
-        case .optionsShare: return has(state, [.start, .select]) ? 1.0 : nil
-        case .l1r1OptionsShare: return has(state, [.l, .r, .start, .select]) ? 0.3 : nil
-        case .l3r3: return has(state, [.l3, .r3]) ? 0.5 : nil
-        case .holdOptions: return state == 1 << UInt16(Pad.start.rawValue) ? 2.0 : nil
+        case .optionsShare: return has(physical, [.options, .share]) ? 1.0 : nil
+        case .l1r1OptionsShare: return has(physical, [.l1, .r1, .options, .share]) ? 0.3 : nil
+        case .l3r3: return has(physical, [.l3, .r3]) ? 0.5 : nil
+        case .holdOptions: return physical == PadButton.options.bit ? 2.0 : nil
         case .none: return nil
         }
     }

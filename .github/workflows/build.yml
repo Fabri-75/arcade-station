@@ -41,7 +41,7 @@ jobs:
           python3 scripts/make_c64_test_prg.py build/freeroms/arcade-station-test.prg
 
       - name: Avvio di prova (interfaccia)
-        run: scripts/ci_run_app.sh "$PWD/build/screenshot-ui.png"
+        run: scripts/ci_run_app.sh "$PWD/build/screenshot-ui.png" --ci-controls-shot "$PWD/build/screenshot-controls.png"
 
       - name: Avvio di prova (download giochi gratuiti dall'app + scansione reale)
         run: |
@@ -63,7 +63,7 @@ jobs:
           ls -la build/gameshots || true
           ls -la ~/Library/Application\ Support/ArcadeStation/ ~/Library/Application\ Support/RetroArch 2>/dev/null | head -30 || true
           for f in build/gameshots/*.png; do [ -f "$f" ] && cp "$f" "build/game-$(basename "$f" .png).png"; done
-          for p in build/screenshot-ui.png build/screenshot.png build/game-*.png; do
+          for p in build/screenshot-ui.png build/screenshot-controls.png build/screenshot.png build/game-*.png; do
             [ -f "$p" ] || continue
             s=$(basename "$p" .png)
             sips -s format jpeg -s formatOptions 80 -Z 1600 "$p" --out build/$s.jpg >/dev/null

@@ -3,6 +3,7 @@ import AppKit
 protocol GameDetailViewDelegate: AnyObject {
     func detailViewDidRequestPlay(_ game: Game)
     func detailViewDidToggleFavorite(_ game: Game)
+    func detailViewDidRequestControls(_ game: Game)
 }
 
 /// Scheda laterale del gioco selezionato: copertina, dati, descrizione, GIOCA.
@@ -19,6 +20,8 @@ final class GameDetailView: NSView {
     private let summaryLabel = Theme.label("", font: Theme.body(13), color: Theme.textPrimary)
     private lazy var playButton = NeonButton(title: "▶ GIOCA", color: Theme.neonGreen, fontSize: 20,
                                              target: self, action: #selector(play))
+    private lazy var controlsButton = NeonButton(title: "🎮 TASTI DEL CONTROLLER", color: Theme.neonCyan, fontSize: 12,
+                                                 target: self, action: #selector(controls))
     private lazy var favoriteButton = NeonButton(title: "☆ PREFERITO", color: Theme.neonYellow, fontSize: 12,
                                                  target: self, action: #selector(toggleFavorite))
 
@@ -42,7 +45,7 @@ final class GameDetailView: NSView {
         content.alignment = .leading
         content.spacing = 10
         content.translatesAutoresizingMaskIntoConstraints = false
-        for v in [cover, titleLabel, metaLabel, statusLabel, summaryLabel, playButton, favoriteButton] as [NSView] {
+        for v in [cover, titleLabel, metaLabel, statusLabel, summaryLabel, playButton, favoriteButton, controlsButton] as [NSView] {
             content.addArrangedSubview(v)
         }
         content.setCustomSpacing(18, after: summaryLabel)
@@ -60,6 +63,7 @@ final class GameDetailView: NSView {
             playButton.widthAnchor.constraint(equalTo: content.widthAnchor),
             playButton.heightAnchor.constraint(equalToConstant: 52),
             favoriteButton.widthAnchor.constraint(equalTo: content.widthAnchor),
+            controlsButton.widthAnchor.constraint(equalTo: content.widthAnchor),
         ])
         show(nil, favorite: false)
     }
@@ -99,5 +103,6 @@ final class GameDetailView: NSView {
     }
 
     @objc private func play() { if let g = game { delegate?.detailViewDidRequestPlay(g) } }
+    @objc private func controls() { if let g = game { delegate?.detailViewDidRequestControls(g) } }
     @objc private func toggleFavorite() { if let g = game { delegate?.detailViewDidToggleFavorite(g) } }
 }

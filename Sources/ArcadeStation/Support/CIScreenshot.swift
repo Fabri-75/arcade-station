@@ -112,10 +112,28 @@ enum CIScreenshot {
                 }
             }
             print(ok ? "CI screenshot salvato: \(outputPath)" : "CI screenshot FALLITO")
-            if cleanup { library.clearPreviewCatalog() }
-            library.saveNow()
-            exit(ok ? 0 : 1)
+            let finish = {
+                if cleanup { library.clearPreviewCatalog() }
+                library.saveNow()
+                exit(ok ? 0 : 1)
+            }
+            guard let controlsPath = argument("--ci-controls-shot"), let app = NSApp.delegate as? AppDelegate else { finish(); return }
+            // Finestra "Configura tasti" sul gioco selezionato, con un profilo picchiaduro di prova.
+            app.openControllerConfig(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                let w = NSApp.windows.first { $0.title == "Configura tasti del controller" }
+                let shot = w.map { capture($0, to: controlsPath) } ?? false
+                print(shot ? "CI screenshot tasti salvato: \(controlsPath)" : "CI screenshot tasti FALLITO")
+                finish()
+            }
         }
+    }
+
+    private static func capture(_ window: NSWindow, to path: String) -> Bool {
+        guard let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber),
+                                               [.boundsIgnoreFraming, .bestResolution]) else { return false }
+        guard let png = NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:]) else { return false }
+        return (try? png.write(to: URL(fileURLWithPath: path))) != nil
     }
 
     private static func findCollectionView(in view: NSView?) -> NSCollectionView? {
