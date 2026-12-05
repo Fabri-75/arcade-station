@@ -149,7 +149,7 @@ final class RomScanner {
 
         let (title, variant) = RomScanner.splitTitle(best.entry.title)
         let e = best.entry
-        let summary = e.history ?? [e.genre.displayName, e.manufacturer, e.year].filter { !$0.isEmpty }.joined(separator: " · ")
+        let summary = e.history ?? RomScanner.italianSummary(title: title, entry: e)
         return Game(id: "arcade:\(name)", title: title, variant: variant, year: e.year.isEmpty ? nil : e.year,
                     manufacturer: e.manufacturer.isEmpty ? nil : e.manufacturer, genre: e.genre, summary: summary,
                     emulator: best.emulator, status: status, romPath: url.path, coverPath: nil, platform: .arcade,
@@ -184,6 +184,15 @@ final class RomScanner {
         let missingFromBios = !missing.isEmpty && missing.allSatisfy { biosCRCs.contains($0.crc) }
         return Verification(entry: entry, emulator: emulator, missing: missing, missingFromBios: missingFromBios,
                             bios: bios, verifiable: true)
+    }
+
+    /// Descrizione di riserva quando history.dat non ha testo per il gioco.
+    static func italianSummary(title: String, entry e: GameCatalog.ArcadeEntry) -> String {
+        var s = "\(title): gioco arcade"
+        if e.genre != .classic { s += " (\(e.genre.displayName.lowercased()))" }
+        if !e.manufacturer.isEmpty { s += " di \(e.manufacturer)" }
+        if !e.year.isEmpty { s += ", uscito nel \(e.year)" }
+        return s + "."
     }
 
     /// "Street Fighter II: The World Warrior (World 910522)" → ("Street Fighter II: The World Warrior", "World 910522")

@@ -1,37 +1,50 @@
 # Architettura di ARCADE STATION
 
-## Scelta tecnologica
+## Scelte tecnologiche
 
-**Swift 5 + AppKit, target macOS 10.15.** Gli emulatori girano come **processi separati**, inclusi nel bundle.
+- **Interfaccia:** Swift 5 + AppKit, con target macOS 10.15. SwiftUI su 10.15 è troppo limitato (mancano `LazyVGrid`, `@StateObject` e il ciclo di vita `App`).
+- **Motore di emulazione:** **RetroArch 1.22.2** (x86_64), incluso nell'app e avviato come **processo separato**, con un modulo (core) per ogni sistema:
 
-- **SwiftUI scartato:** su 10.15 esiste solo SwiftUI 1.0, senza `LazyVGrid`, `@StateObject` né ciclo di vita `App` (arrivano con macOS 11).
-- **Tauri / Electron scartati:** più pesanti e con più dipendenze, senza alcun vantaggio su un solo Mac.
-- **Emulatori come processi esterni:** un crash dell'emulatore non chiude la libreria, ed è possibile aggiornare MAME senza ricompilare l'app.
+| Core | Uso | macOS minimo (verificato in CI) |
+|---|---|---|
+| `fbneo_libretro` | Arcade principale: CPS1/2/3, Neo Geo, Konami, Sega, Toaplan, Cave… | 10.9 |
+| `mame2003_plus_libretro` | Arcade non coperto da FBNeo (set MAME 0.78) | 10.7 |
+| `vice_x64sc_libretro` | Commodore 64 | 10.9 |
+| `mame_libretro` (opzionale, futuro) | MAME moderno per i set più recenti | 10.15 |
+| RetroArch 1.22.2 | Frontend che esegue i core | 10.13 |
+
+**Perché non MAME standalone:** le versioni ufficiali di MAME per Mac richiedono macOS 11, e quelle Intel dalla 0.262 macOS 14. Il core libretro di MAME moderno è compilato invece per 10.15, quindi resta un'opzione per il futuro.
+
+**Perché un processo separato:** un crash dell'emulatore non chiude la libreria. Inoltre emulatore e app si aggiornano in modo indipendente.
 
 ## Moduli
 
 | Cartella | Responsabilità |
 |---|---|
-| `UI/` | Finestre, griglia, scheda gioco, tema neon |
-| `Library/` | Modello `Game`, `LibraryStore` (catalogo, preferiti, cronologia) |
-| `RomManager/` (Fase 4) | Scansione cartelle, `mame -listxml` / `-verifyroms`, BIOS, generi da `catver.ini` |
-| `Emulation/` (Fase 5) | Protocollo `EmulatorBackend`; `MAMEBackend`, `FBNeoBackend` (RetroArch + core) |
-| `Input/` | Stato controller (GameController) → Fase 6: SDL2 per il DS4 via USB/BT e la combinazione di uscita |
-| `Profiles/` (Fase 7) | Mappature globali, per emulatore o per gioco → generazione dei `.cfg` di MAME e RetroArch |
-| `Support/` | Percorsi, salvataggio JSON atomico |
+| `UI/` | Finestre, griglia adattiva, scheda gioco, Gestione ROM, tema neon |
+| `Library/` | Modello `Game`, `LibraryStore` (catalogo, preferiti, cronologia, scansione in background) |
+| `Roms/` | `GameCatalog`, `RomScanner`, `ZipDirectory`, `CRC32`, `RomImporter`, `FreeGames` |
+| `Emulation/` (Fase 5) | `EmulatorBackend` → avvio di RetroArch con il core giusto, configurazione dedicata, uscita |
+| `Input/` | Stato del controller; Fase 6: DualShock 4, combinazione di uscita |
+| `Support/` | Percorsi, salvataggio JSON atomico, modalità di verifica CI |
 
-## Matrice di compatibilità con macOS 10.15
+## Riconoscimento delle ROM
 
-| Componente | Versione | 10.15 | Note |
-|---|---|---|---|
-| Swift / AppKit | Swift 5, SDK recente | ✅ | Target 10.15: il compilatore blocca le API più recenti |
-| Runtime Swift | di sistema | ✅ | Incluso in macOS 10.14.4 e successive; niente async/await |
-| GameController | di sistema | ✅ | DS4 riconosciuto; tasto PS solo da macOS 11, quindi non usato |
-| SDL2 | 2.30 o successiva | ✅ | Richiede 10.11 o successiva; HID diretto per il DS4 via USB e BT |
-| MAME | da fissare | ⚠️ | Si sceglie l'ultima versione che gira su 10.15, oppure la si compila con target 10.15 |
-| RetroArch + fbneo | 1.x | ✅ | Richiede 10.13 o successiva |
-| Shader CRT | BGFX di MAME | ✅ | Metal o OpenGL |
+- **Catalogo (`Resources/catalog.bin`):** generato in fase di build da `scripts/gen_catalog.py` a partire da fonti open source:
+  - DAT di FinalBurn Neo;
+  - XML di MAME 2003-Plus;
+  - `catver.ini` (generi);
+  - `history.dat` (descrizioni, arcade-history.com, uso non commerciale);
+  - database Commodore 64 di libretro.
+- **Arcade:** il nome dell'archivio (`sf2.zip`) individua il gioco. L'app legge l'indice dello ZIP senza decomprimerlo e confronta i CRC con il catalogo, seguendo la catena clone → padre → BIOS. Gli stati possibili sono **Pronto**, **ROM incompleta**, **BIOS mancante** e **Non verificabile** (archivi .7z).
+- **Commodore 64:** `.d64 .t64 .prg .crt .tap .g64 .d71 .d81 .p00 .x64 .nib`, anche dentro uno `.zip`. Il titolo viene dal CRC (database libretro) o, in mancanza, dal nome del file.
+
+## Verifica automatica (GitHub Actions, ad ogni modifica)
+
+1. Test unitari (`swift test`): ZIP, CRC, completezza dei set, cloni, BIOS, C64, importazione sicura.
+2. Generazione del catalogo e compilazione dell'app universale. La build fallisce se il binario Intel richiede più di macOS 10.15 o dipende da librerie non di sistema.
+3. Avvio reale dell'app: scansione dei giochi gratuiti di mamedev.org e screenshot.
 
 ## Uscita dal gioco
 
-Il tasto PS non è leggibile su Catalina. La combinazione predefinita è **Options + Share tenuti premuti per 1 secondo**, ed è configurabile. ARCADE STATION la intercetta, chiude MAME in modo pulito (salvando NVRAM e configurazione) e torna alla libreria.
+Il tasto PS non è leggibile su Catalina. La combinazione predefinita sarà **Options + Share tenuti premuti per 1 secondo**, configurabile.

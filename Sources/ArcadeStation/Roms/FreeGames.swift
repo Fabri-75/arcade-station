@@ -3,10 +3,12 @@ import AppKit
 /// Giochi arcade resi disponibili gratuitamente dai titolari dei diritti tramite mamedev.org
 /// (solo uso non commerciale). Vengono scaricati dal sito ufficiale su richiesta dell'utente.
 enum FreeGames {
+    /// Solo i set verificati come completi con FinalBurn Neo o MAME 2003-Plus
+    /// (carpolo e looping di mamedev.org sono versioni più recenti, non compatibili).
     static let sets: [(set: String, title: String)] = [
-        ("alienar", "Alien Arena"), ("carpolo", "Car Polo"), ("circus", "Circus"), ("crash", "Crash"),
+        ("alienar", "Alien Arena"), ("circus", "Circus"), ("crash", "Crash"),
         ("fax", "FAX"), ("fireone", "Fire One"), ("gridlee", "Gridlee"), ("hardhat", "Hard Hat"),
-        ("looping", "Looping"), ("ripcord", "Rip Cord"), ("robby", "Robby Roto"), ("robotbwl", "Robot Bowl"),
+        ("ripcord", "Rip Cord"), ("robby", "Robby Roto"), ("robotbwl", "Robot Bowl"),
         ("sidetrac", "Side Trak"), ("spectar", "Spectar"), ("starfire", "Star Fire"), ("supertnk", "Super Tank"),
         ("targ", "Targ"), ("teetert", "Teeter Torture"), ("victory", "Victory"),
     ]

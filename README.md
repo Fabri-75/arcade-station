@@ -1,6 +1,6 @@
 # ARCADE STATION
 
-La tua sala giochi arcade personale per macOS: libreria con copertine, generi, preferiti e cronologia, giochi avviati tramite **MAME** / **FinalBurn Neo** e controller **PS4 DualShock 4** (USB e Bluetooth).
+La tua sala giochi personale per macOS: giochi **arcade** e **Commodore 64**, con libreria, copertine, generi, preferiti e cronologia. I giochi girano con **RetroArch** e i core **FinalBurn Neo**, **MAME 2003-Plus** e **VICE**, e si giocano con il controller **PS4 DualShock 4** (USB e Bluetooth).
 
 - **Compatibilità:** macOS **10.15 Catalina** o successivo, Intel e Apple Silicon (app universale).
 - **Nessuna ROM inclusa.** Usa solo ROM che possiedi legalmente o distribuite liberamente.
@@ -18,20 +18,26 @@ La tua sala giochi arcade personale per macOS: libreria con copertine, generi, p
 |---|---|---|
 | 1 | Analisi del Mac | ✅ [docs/FASE1_ANALISI_MAC.md](docs/FASE1_ANALISI_MAC.md) |
 | 2 | Architettura | ✅ [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md) |
-| 3 | Interfaccia principale | ✅ build CI · **da provare sull'iMac** |
-| 4 | Libreria e scansione ROM | — |
-| 5 | Motore di emulazione (MAME, FBNeo) | — |
+| 3 | Interfaccia principale | ✅ |
+| 4 | Libreria e scansione ROM (arcade + C64) | ✅ test CI · **da provare sull'iMac** |
+| 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | — |
 | 6 | DualShock 4 USB/Bluetooth | — |
 | 7 | Mappatura pulsanti e profili | — |
 | 8 | CRT, scanline, salvataggi, screenshot | — |
 | 9 | Test reali | — |
 | 10 | Versione finale installabile | — |
 
-## Provare l'interfaccia (Fase 3)
+## Aggiungere i giochi
+
+- **⚙ ROM → + AGGIUNGI CARTELLA**: scegli la cartella con i tuoi giochi. La scansione parte da sola e si ripete a ogni avvio.
+- **★ GIOCHI GRATUITI**: scarica da mamedev.org 17 giochi arcade legali e gratuiti.
+- Dove trovare altri giochi legali, anche per Commodore 64: [docs/GIOCHI_LEGALI.md](docs/GIOCHI_LEGALI.md).
+
+## Provare l'interfaccia senza giochi
 
 Menu **Sviluppo → Carica dati di anteprima interfaccia** riempie la griglia con giochi **fittizi** per provare filtri, ricerca, preferiti e scheda. **Sviluppo → Rimuovi dati di anteprima** li toglie.
 
-Scorciatoie: **⌘F** cerca · **⌃⌘F** schermo intero · **Invio** o doppio clic avvia · **⌘O** sceglie la cartella ROM.
+Scorciatoie: **⌘F** cerca · **⌃⌘F** schermo intero · **Invio** o doppio clic avvia · **⌘O** aggiunge una cartella · **⌘G** Gestione ROM · **⌘R** aggiorna la libreria.
 
 ## Compilare
 
