@@ -20,7 +20,9 @@ enum MainMenuBuilder {
         // Libreria
         let libItem = NSMenuItem()
         let libMenu = NSMenu(title: "Libreria")
-        libMenu.addItem(withTitle: "Scegli cartella ROM…", action: #selector(AppDelegate.chooseRomFolder(_:)), keyEquivalent: "o")
+        libMenu.addItem(withTitle: "Aggiungi cartella giochi…", action: #selector(AppDelegate.chooseRomFolder(_:)), keyEquivalent: "o")
+        libMenu.addItem(withTitle: "Gestione ROM…", action: #selector(AppDelegate.openRomManager(_:)), keyEquivalent: "g")
+        libMenu.addItem(withTitle: "Aggiorna libreria", action: #selector(AppDelegate.rescanLibrary(_:)), keyEquivalent: "r")
         libMenu.addItem(withTitle: "Cerca", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "f")
         libItem.submenu = libMenu
         main.addItem(libItem)

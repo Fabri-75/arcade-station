@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-0.3.0}"
+VERSION="${1:-0.4.0}"
 BUILD="${GITHUB_RUN_NUMBER:-1}"
 APP="build/ARCADE STATION.app"
 
@@ -13,10 +13,15 @@ swift build -c release --arch arm64 --arch x86_64
 BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/ArcadeStation"
 
 echo "==> Creazione bundle"
-rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+rm -rf "build/ARCADE STATION.app" build/*.zip && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/ArcadeStation"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/" || true
+if [ -f Resources/catalog.bin ]; then
+  cp Resources/catalog.bin "$APP/Contents/Resources/"
+else
+  echo "ATTENZIONE: Resources/catalog.bin assente (esegui scripts/fetch_catalog_sources.sh)" >&2
+fi
 
 echo "==> Verifica compatibilità Catalina"
 lipo -info "$APP/Contents/MacOS/ArcadeStation"

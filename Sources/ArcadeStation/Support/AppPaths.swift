@@ -11,6 +11,13 @@ enum AppPaths {
 
     static var libraryFile: URL { supportDirectory.appendingPathComponent("library.json") }
     static var userDataFile: URL { supportDirectory.appendingPathComponent("userdata.json") }
+    static var scanReportFile: URL { supportDirectory.appendingPathComponent("scan-report.json") }
+
+    /// Cartella ROM proposta di default: ~/Documents/ARCADE STATION/ROM
+    static var defaultRomFolder: URL {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("ARCADE STATION", isDirectory: true).appendingPathComponent("ROM", isDirectory: true)
+    }
 }
 
 enum JSONStorage {

@@ -16,6 +16,12 @@ jobs:
           xcodebuild -version
           swift --version
 
+      - name: Test automatici (scansione ROM, ZIP, CRC)
+        run: swift test
+
+      - name: Catalogo giochi (FBNeo, MAME 2003-Plus, C64)
+        run: scripts/fetch_catalog_sources.sh
+
       - name: Compila .app (universale, target 10.15)
         run: scripts/build_app.sh
 

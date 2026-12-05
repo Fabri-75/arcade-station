@@ -3,12 +3,13 @@ import AppKit
 /// Schermata principale: intestazione, barra laterale (sezioni + generi), griglia, scheda gioco.
 final class LibraryViewController: NSViewController {
     enum Section: CaseIterable {
-        case all, favorites, recent
+        case all, favorites, recent, attention
         var title: String {
             switch self {
             case .all: return "TUTTI I GIOCHI"
             case .favorites: return "★ PREFERITI"
             case .recent: return "⟲ RECENTI"
+            case .attention: return "⚠ DA SISTEMARE"
             }
         }
     }
@@ -18,6 +19,7 @@ final class LibraryViewController: NSViewController {
 
     private var section: Section = .all
     private var genre: Genre?
+    private var platform: Platform?
     private var searchText = ""
     private var visibleGames: [Game] = []
 
@@ -31,6 +33,9 @@ final class LibraryViewController: NSViewController {
     private let emptyText = Theme.label("", font: Theme.body(13), color: Theme.textSecondary)
     private var sectionButtons: [Section: NeonButton] = [:]
     private var genreButtons: [NeonButton] = []    // indice 0 = tutti i generi
+    private var platformButtons: [NeonButton] = []  // tag -1 = tutti
+    private let scanLabel = Theme.label("", font: Theme.display(11), color: Theme.neonYellow)
+    private var romManagerWindow: NSWindow?
     private var observer: NSObjectProtocol?
 
     init(library: LibraryStore, controllers: ControllerMonitor) {
@@ -41,7 +46,12 @@ final class LibraryViewController: NSViewController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) non supportato") }
 
-    deinit { if let o = observer { NotificationCenter.default.removeObserver(o) } }
+    private var progressObserver: NSObjectProtocol?
+
+    deinit {
+        if let o = observer { NotificationCenter.default.removeObserver(o) }
+        if let o = progressObserver { NotificationCenter.default.removeObserver(o) }
+    }
 
     // MARK: Costruzione interfaccia
 
@@ -84,6 +94,8 @@ final class LibraryViewController: NSViewController {
         header.translatesAutoresizingMaskIntoConstraints = false
         let logo = NeonLogoView()
         let status = ControllerStatusView(monitor: controllers)
+        let romButton = NeonButton(title: "⚙ ROM", color: Theme.neonYellow, fontSize: 12, target: self, action: #selector(openRomManager))
+        romButton.toolTip = "Gestione ROM: cartelle, scansione, BIOS"
 
         searchField.translatesAutoresizingMaskIntoConstraints = false
         searchField.placeholderString = "Cerca un gioco…"
@@ -92,7 +104,7 @@ final class LibraryViewController: NSViewController {
         searchField.action = #selector(searchChanged)
         searchField.sendsSearchStringImmediately = true
 
-        for v in [logo, searchField, status] { header.addSubview(v) }
+        for v in [logo, searchField, romButton, status] { header.addSubview(v) }
         NSLayoutConstraint.activate([
             logo.leadingAnchor.constraint(equalTo: header.leadingAnchor),
             logo.centerYAnchor.constraint(equalTo: header.centerYAnchor),
@@ -100,7 +112,10 @@ final class LibraryViewController: NSViewController {
             searchField.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: 180),
             searchField.widthAnchor.constraint(lessThanOrEqualToConstant: 380),
-            status.leadingAnchor.constraint(greaterThanOrEqualTo: searchField.trailingAnchor, constant: 16),
+            romButton.leadingAnchor.constraint(greaterThanOrEqualTo: searchField.trailingAnchor, constant: 16),
+            romButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            romButton.heightAnchor.constraint(equalToConstant: 34),
+            status.leadingAnchor.constraint(equalTo: romButton.trailingAnchor, constant: 12),
             status.trailingAnchor.constraint(equalTo: header.trailingAnchor),
             status.centerYAnchor.constraint(equalTo: header.centerYAnchor),
         ])
@@ -123,7 +138,7 @@ final class LibraryViewController: NSViewController {
 
         let genresTitle = Theme.label("GENERI", font: Theme.display(11), color: Theme.textSecondary)
         stack.addArrangedSubview(genresTitle)
-        stack.setCustomSpacing(22, after: sectionButtons[.recent]!)
+        stack.setCustomSpacing(22, after: sectionButtons[.attention]!)
 
         let allGenres = NeonButton(title: "TUTTI", color: Theme.neonPink, fontSize: 11, target: self, action: #selector(genreTapped(_:)))
         allGenres.tag = -1
@@ -177,11 +192,30 @@ final class LibraryViewController: NSViewController {
         for v in [emptyTitle, emptyText, chooseButton] { emptyStack.addArrangedSubview(v) }
 
         countLabel.alignment = .right
-        for v in [countLabel, scrollView, emptyStack] as [NSView] { area.addSubview(v) }
+        let platforms = NSStackView()
+        platforms.spacing = 8
+        platforms.translatesAutoresizingMaskIntoConstraints = false
+        let allP = NeonButton(title: "TUTTI I SISTEMI", color: Theme.neonCyan, fontSize: 11, target: self, action: #selector(platformTapped(_:)))
+        allP.tag = -1
+        platformButtons.append(allP)
+        for (i, p) in Platform.allCases.enumerated() {
+            let b = NeonButton(title: p.displayName.uppercased(), color: p == .c64 ? Theme.neonYellow : Theme.neonCyan,
+                               fontSize: 11, target: self, action: #selector(platformTapped(_:)))
+            b.tag = i
+            platformButtons.append(b)
+        }
+        platformButtons.forEach { platforms.addArrangedSubview($0) }
+
+        for v in [platforms, scanLabel, countLabel, scrollView, emptyStack] as [NSView] { area.addSubview(v) }
         NSLayoutConstraint.activate([
-            countLabel.topAnchor.constraint(equalTo: area.topAnchor),
+            platforms.topAnchor.constraint(equalTo: area.topAnchor),
+            platforms.leadingAnchor.constraint(equalTo: area.leadingAnchor, constant: 8),
+            scanLabel.centerYAnchor.constraint(equalTo: platforms.centerYAnchor),
+            scanLabel.leadingAnchor.constraint(greaterThanOrEqualTo: platforms.trailingAnchor, constant: 12),
+            scanLabel.trailingAnchor.constraint(equalTo: countLabel.leadingAnchor, constant: -12),
+            countLabel.centerYAnchor.constraint(equalTo: platforms.centerYAnchor),
             countLabel.trailingAnchor.constraint(equalTo: area.trailingAnchor, constant: -8),
-            scrollView.topAnchor.constraint(equalTo: countLabel.bottomAnchor, constant: 4),
+            scrollView.topAnchor.constraint(equalTo: platforms.bottomAnchor, constant: 8),
             scrollView.leadingAnchor.constraint(equalTo: area.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: area.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: area.bottomAnchor),
@@ -196,7 +230,16 @@ final class LibraryViewController: NSViewController {
         observer = NotificationCenter.default.addObserver(forName: LibraryStore.didChange, object: library, queue: .main) {
             [weak self] _ in self?.reload(keepSelection: true)
         }
+        progressObserver = NotificationCenter.default.addObserver(forName: LibraryStore.scanProgress, object: library, queue: .main) {
+            [weak self] note in
+            guard let self = self else { return }
+            let f = (note.userInfo?["fraction"] as? Double) ?? 0
+            self.scanLabel.stringValue = self.library.isScanning ? "SCANSIONE ROM… \(Int(f * 100))%" : ""
+            if !self.library.isScanning { self.updateChrome() }
+        }
         reload(keepSelection: false)
+        // Aggiorna la libreria all'avvio (legge solo gli indici degli archivi: è veloce).
+        if !library.user.romFolders.isEmpty { library.rescan() }
     }
 
     override func viewDidAppear() {
@@ -213,13 +256,16 @@ final class LibraryViewController: NSViewController {
         case .all: list = library.games
         case .favorites: list = library.favoriteGames
         case .recent: list = library.recentGames
+        case .attention: list = library.gamesNeedingAttention
         }
         if let g = genre { list = list.filter { $0.genre == g } }
+        if let p = platform { list = list.filter { $0.system == p } }
         let query = searchText.trimmingCharacters(in: .whitespaces)
         if !query.isEmpty {
             list = list.filter {
                 $0.title.localizedCaseInsensitiveContains(query) || $0.id.localizedCaseInsensitiveContains(query)
                     || ($0.manufacturer ?? "").localizedCaseInsensitiveContains(query)
+                    || ($0.setName ?? "").localizedCaseInsensitiveContains(query)
             }
         }
         visibleGames = list
@@ -241,6 +287,9 @@ final class LibraryViewController: NSViewController {
         for b in genreButtons {
             b.isActive = (b.tag == -1 && genre == nil) || (genre != nil && b.tag == Genre.allCases.firstIndex(of: genre!))
         }
+        for b in platformButtons {
+            b.isActive = (b.tag == -1 && platform == nil) || (platform != nil && b.tag == Platform.allCases.firstIndex(of: platform!))
+        }
         countLabel.stringValue = "\(visibleGames.count) GIOCHI"
 
         let isEmpty = visibleGames.isEmpty
@@ -248,14 +297,19 @@ final class LibraryViewController: NSViewController {
         scrollView.isHidden = isEmpty
         let chooseButton = emptyStack.arrangedSubviews.first { $0.identifier?.rawValue == "chooseButton" }
         if library.games.isEmpty {
-            emptyTitle.stringValue = "LA SALA È VUOTA"
-            emptyText.stringValue = library.user.romFolders.isEmpty
-                ? "Scegli la cartella che contiene le tue ROM: ARCADE STATION la analizzerà e creerà la libreria."
-                : "Cartella ROM impostata: \(library.user.romFolders.joined(separator: ", "))\nLa scansione automatica arriva nella Fase 4."
-            chooseButton?.isHidden = false
+            emptyTitle.stringValue = library.isScanning ? "SCANSIONE IN CORSO…" : "LA SALA È VUOTA"
+            if library.isScanning {
+                emptyText.stringValue = "Sto cercando i giochi nelle tue cartelle."
+            } else if library.user.romFolders.isEmpty {
+                emptyText.stringValue = "Scegli la cartella che contiene i tuoi giochi (arcade o Commodore 64): ARCADE STATION li riconoscerà e creerà la libreria."
+            } else {
+                emptyText.stringValue = "Nessun gioco riconosciuto in: \(library.user.romFolders.joined(separator: ", ")).\nApri ⚙ ROM per vedere i dettagli della scansione."
+            }
+            chooseButton?.isHidden = library.isScanning
         } else {
             emptyTitle.stringValue = "NESSUN RISULTATO"
-            emptyText.stringValue = section == .recent ? "Non hai ancora giocato a nessun gioco." :
+            emptyText.stringValue = section == .attention ? "Nessun gioco da sistemare: tutto pronto!" :
+                section == .recent ? "Non hai ancora giocato a nessun gioco." :
                 section == .favorites ? "Aggiungi giochi ai preferiti con il pulsante ☆ nella scheda." :
                 "Nessun gioco corrisponde ai filtri attuali."
             chooseButton?.isHidden = true
@@ -271,6 +325,21 @@ final class LibraryViewController: NSViewController {
         guard let s = sectionButtons.first(where: { $0.value === sender })?.key else { return }
         section = s
         reload(keepSelection: true)
+    }
+
+    @objc private func platformTapped(_ sender: NeonButton) {
+        platform = sender.tag >= 0 ? Platform.allCases[sender.tag] : nil
+        reload(keepSelection: true)
+    }
+
+    @objc func openRomManager() {
+        guard let window = view.window, window.attachedSheet == nil else { return }
+        let vc = RomManagerViewController(library: library)
+        let sheet = NSWindow(contentViewController: vc)
+        sheet.styleMask = [.titled, .resizable]
+        sheet.setContentSize(NSSize(width: 860, height: 640))
+        romManagerWindow = sheet
+        window.beginSheet(sheet) { [weak self] _ in self?.romManagerWindow = nil }
     }
 
     @objc private func genreTapped(_ sender: NeonButton) {
@@ -291,10 +360,11 @@ final class LibraryViewController: NSViewController {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Usa questa cartella"
-        panel.message = "Scegli la cartella che contiene le ROM (file .zip / .7z)"
+        panel.message = "Scegli la cartella che contiene i giochi (.zip, .7z, .d64, .t64, .prg, .crt…)"
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self = self else { return }
-            self.library.setRomFolders([url.path])
+            self.library.addRomFolder(url.path)
+            self.library.rescan()
         }
     }
 

@@ -18,14 +18,29 @@ enum Genre: String, CaseIterable, Codable {
     }
 }
 
-/// Emulatore che esegue il gioco.
-enum EmulatorKind: String, Codable {
-    case mame, fbneo
+/// Sistema originale del gioco.
+enum Platform: String, CaseIterable, Codable {
+    case arcade, c64
 
     var displayName: String {
         switch self {
-        case .mame:  return "MAME"
+        case .arcade: return "Arcade"
+        case .c64:    return "Commodore 64"
+        }
+    }
+}
+
+/// Emulatore (core) che esegue il gioco.
+enum EmulatorKind: String, Codable {
+    case fbneo
+    case mame          // MAME 2003-Plus
+    case vice          // VICE, Commodore 64
+
+    var displayName: String {
+        switch self {
         case .fbneo: return "FinalBurn Neo"
+        case .mame:  return "MAME 2003-Plus"
+        case .vice:  return "VICE (C64)"
         }
     }
 }
@@ -40,17 +55,19 @@ enum RomStatus: String, Codable {
         case .incomplete:  return "ROM incompleta"
         case .missingBios: return "BIOS mancante"
         case .unsupported: return "Non compatibile"
-        case .unknown:     return "Da verificare"
+        case .unknown:     return "Non verificabile"
         }
     }
 
-    var isPlayable: Bool { self == .ok }
+    /// `unknown` (es. archivi .7z non ispezionabili) si lascia provare all'emulatore.
+    var isPlayable: Bool { self == .ok || self == .unknown }
 }
 
-/// Un gioco della libreria. `id` è il nome breve del set (es. "gridlee").
+/// Un gioco della libreria. `id` è univoco: "arcade:sf2", "c64:<crc>".
 struct Game: Codable, Hashable {
     let id: String
     var title: String
+    var variant: String?            // es. "World 910522"
     var year: String?
     var manufacturer: String?
     var genre: Genre
@@ -59,6 +76,48 @@ struct Game: Codable, Hashable {
     var status: RomStatus
     var romPath: String?
     var coverPath: String?
-    /// true solo per le voci fittizie usate per provare l'interfaccia.
     var isPreview: Bool = false
+    var platform: Platform?         // nil nei dati salvati da versioni precedenti = arcade
+    var setName: String?            // nome del set arcade (es. "sf2")
+    var parentSet: String?          // set padre se è un clone
+    var missingFiles: [String]?     // file ROM mancanti (max 20)
+    var requiredBios: String?       // es. "neogeo"
+
+    var system: Platform { platform ?? .arcade }
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, variant, year, manufacturer, genre, summary, emulator, status, romPath, coverPath
+        case isPreview, platform, setName, parentSet, missingFiles, requiredBios
+    }
+
+    init(id: String, title: String, variant: String? = nil, year: String?, manufacturer: String?, genre: Genre,
+         summary: String, emulator: EmulatorKind, status: RomStatus, romPath: String?, coverPath: String?,
+         isPreview: Bool = false, platform: Platform? = .arcade, setName: String? = nil, parentSet: String? = nil,
+         missingFiles: [String]? = nil, requiredBios: String? = nil) {
+        self.id = id; self.title = title; self.variant = variant; self.year = year; self.manufacturer = manufacturer
+        self.genre = genre; self.summary = summary; self.emulator = emulator; self.status = status
+        self.romPath = romPath; self.coverPath = coverPath; self.isPreview = isPreview; self.platform = platform
+        self.setName = setName; self.parentSet = parentSet; self.missingFiles = missingFiles; self.requiredBios = requiredBios
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        variant = try c.decodeIfPresent(String.self, forKey: .variant)
+        year = try c.decodeIfPresent(String.self, forKey: .year)
+        manufacturer = try c.decodeIfPresent(String.self, forKey: .manufacturer)
+        genre = (try? c.decode(Genre.self, forKey: .genre)) ?? .classic
+        summary = (try c.decodeIfPresent(String.self, forKey: .summary)) ?? ""
+        emulator = (try? c.decode(EmulatorKind.self, forKey: .emulator)) ?? .fbneo
+        status = (try? c.decode(RomStatus.self, forKey: .status)) ?? .unknown
+        romPath = try c.decodeIfPresent(String.self, forKey: .romPath)
+        coverPath = try c.decodeIfPresent(String.self, forKey: .coverPath)
+        isPreview = (try c.decodeIfPresent(Bool.self, forKey: .isPreview)) ?? false
+        platform = try? c.decodeIfPresent(Platform.self, forKey: .platform)
+        setName = try c.decodeIfPresent(String.self, forKey: .setName)
+        parentSet = try c.decodeIfPresent(String.self, forKey: .parentSet)
+        missingFiles = try c.decodeIfPresent([String].self, forKey: .missingFiles)
+        requiredBios = try c.decodeIfPresent(String.self, forKey: .requiredBios)
+    }
 }

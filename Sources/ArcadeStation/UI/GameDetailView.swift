@@ -31,7 +31,8 @@ final class GameDetailView: NSView {
         layer?.borderWidth = 1
 
         summaryLabel.lineBreakMode = .byWordWrapping
-        summaryLabel.maximumNumberOfLines = 0
+        summaryLabel.maximumNumberOfLines = 13
+        summaryLabel.cell?.truncatesLastVisibleLine = true
         summaryLabel.preferredMaxLayoutWidth = 290
         titleLabel.lineBreakMode = .byWordWrapping
         titleLabel.maximumNumberOfLines = 2
@@ -72,10 +73,26 @@ final class GameDetailView: NSView {
         guard let game = game else { return }
         cover.game = game
         titleLabel.stringValue = game.title.uppercased()
-        metaLabel.stringValue = [game.year, game.manufacturer, game.genre.displayName].compactMap { $0 }.joined(separator: " · ")
+        var meta = [game.year, game.manufacturer, game.genre.displayName].compactMap { $0 }
+        if game.system == .c64 { meta.insert("Commodore 64", at: 0) }
+        metaLabel.stringValue = meta.joined(separator: " · ")
         statusLabel.stringValue = "\(game.emulator.displayName) — \(game.status.displayName.uppercased())"
-        statusLabel.textColor = game.status.isPlayable ? Theme.neonGreen : Theme.warning
-        summaryLabel.stringValue = game.summary
+        statusLabel.textColor = game.status == .ok ? Theme.neonGreen : (game.status.isPlayable ? Theme.neonYellow : Theme.warning)
+        var text = game.summary
+        if let v = game.variant { text = "Versione: \(v)\n\n" + text }
+        switch game.status {
+        case .missingBios:
+            text += "\n\n⚠ Serve il BIOS \(game.requiredBios ?? "")" + ".zip nella stessa cartella del gioco."
+        case .incomplete:
+            let files = game.missingFiles ?? []
+            text += "\n\n⚠ Mancano \(files.count) file nell'archivio \(game.setName ?? "")" + ".zip"
+                + (files.isEmpty ? "." : ": \(files.prefix(5).joined(separator: ", "))\(files.count > 5 ? "…" : "").")
+                + (game.parentSet != nil ? " È un clone: serve anche \(game.parentSet!).zip." : "")
+        case .unknown:
+            text += "\n\nArchivio .7z: il contenuto non può essere verificato in anticipo, l'emulatore proverà comunque ad avviarlo."
+        default: break
+        }
+        summaryLabel.stringValue = text
         favoriteButton.setNeonTitle(favorite ? "★ NEI PREFERITI" : "☆ AGGIUNGI AI PREFERITI")
         favoriteButton.isActive = favorite
         playButton.isEnabled = game.status.isPlayable

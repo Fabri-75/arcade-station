@@ -34,6 +34,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowController?.libraryViewController.chooseRomFolder()
     }
 
+    @objc func openRomManager(_ sender: Any?) {
+        mainWindowController?.libraryViewController.openRomManager()
+    }
+
+    @objc func rescanLibrary(_ sender: Any?) {
+        library.rescan()
+    }
+
     @objc func loadPreviewData(_ sender: Any?) {
         library.loadPreviewCatalog()
     }

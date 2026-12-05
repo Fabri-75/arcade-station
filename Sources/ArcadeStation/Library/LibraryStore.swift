@@ -11,19 +11,83 @@ struct UserData: Codable {
 /// Sorgente unica di verità per libreria, preferiti e cronologia.
 final class LibraryStore {
     static let didChange = Notification.Name("LibraryStoreDidChange")
+    static let scanProgress = Notification.Name("LibraryStoreScanProgress")
     static let maxRecent = 20
 
     private(set) var games: [Game] = []
     private(set) var user = UserData()
+    private(set) var lastReport: ScanReport?
+    private(set) var isScanning = false
+    private(set) var scanFraction: Double = 0
+    private(set) var catalogError: String?
     private var saveScheduled = false
+    private var catalog: GameCatalog?
+    private let workQueue = DispatchQueue(label: "arcadestation.scan", qos: .userInitiated)
 
     // MARK: Caricamento / salvataggio
 
     func load() {
         games = JSONStorage.load([Game].self, from: AppPaths.libraryFile) ?? []
         user = JSONStorage.load(UserData.self, from: AppPaths.userDataFile) ?? UserData()
+        lastReport = JSONStorage.load(ScanReport.self, from: AppPaths.scanReportFile)
         notify()
     }
+
+    // MARK: Scansione ROM
+
+    /// Scansiona le cartelle ROM in background e sostituisce i giochi reali della libreria.
+    /// Preferiti e cronologia restano (gli id dei giochi sono stabili).
+    func rescan(completion: ((ScanReport?) -> Void)? = nil) {
+        guard !isScanning else { return }
+        let folders = user.romFolders.map { URL(fileURLWithPath: $0, isDirectory: true) }
+        guard !folders.isEmpty else { completion?(nil); return }
+        isScanning = true
+        scanFraction = 0
+        postProgress(0, "")
+        workQueue.async { [weak self] in
+            guard let self = self else { return }
+            if self.catalog == nil {
+                do { self.catalog = try GameCatalog.loadBundled() } catch {
+                    self.catalog = GameCatalog.empty
+                    DispatchQueue.main.async { self.catalogError = "Catalogo giochi non trovato nell'app: solo i giochi C64 verranno riconosciuti per nome." }
+                }
+            }
+            let scanner = RomScanner(catalog: self.catalog ?? .empty)
+            var lastPost = Date.distantPast
+            let result = scanner.scan(folders: folders) { fraction, item in
+                guard Date().timeIntervalSince(lastPost) > 0.1 || fraction >= 1 else { return }
+                lastPost = Date()
+                DispatchQueue.main.async { self.scanFraction = fraction; self.postProgress(fraction, item) }
+            }
+            DispatchQueue.main.async {
+                let preview = self.games.filter { $0.isPreview }
+                self.isScanning = false
+                self.lastReport = result.report
+                JSONStorage.save(result.report, to: AppPaths.scanReportFile)
+                self.replaceGames(result.games + preview)
+                self.postProgress(1, "")
+                completion?(result.report)
+            }
+        }
+    }
+
+    private func postProgress(_ fraction: Double, _ item: String) {
+        NotificationCenter.default.post(name: LibraryStore.scanProgress, object: self,
+                                        userInfo: ["fraction": fraction, "item": item])
+    }
+
+    func addRomFolder(_ path: String) {
+        guard !user.romFolders.contains(path) else { return }
+        user.romFolders.append(path)
+        changed()
+    }
+
+    func removeRomFolder(_ path: String) {
+        user.romFolders.removeAll { $0 == path }
+        changed()
+    }
+
+    var gamesNeedingAttention: [Game] { games.filter { !$0.status.isPlayable && !$0.isPreview } }
 
     func saveNow() {
         JSONStorage.save(games, to: AppPaths.libraryFile)
