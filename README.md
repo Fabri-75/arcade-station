@@ -1,0 +1,42 @@
+# ARCADE STATION
+
+La tua sala giochi arcade personale per macOS: libreria con copertine, generi, preferiti e cronologia, giochi avviati tramite **MAME** / **FinalBurn Neo** e controller **PS4 DualShock 4** (USB e Bluetooth).
+
+- **Compatibilità:** macOS **10.15 Catalina** o successivo, Intel e Apple Silicon (app universale).
+- **Nessuna ROM inclusa.** Usa solo ROM che possiedi legalmente o distribuite liberamente.
+- Funziona offline. I dati restano in `~/Library/Application Support/ArcadeStation`.
+
+## Installazione (versione di prova)
+
+1. Apri la pagina **Actions** del repository, scegli l'ultima esecuzione verde di *Build macOS* e scarica l'artefatto **ArcadeStation-macOS**.
+2. Estrai lo zip e trascina **ARCADE STATION.app** in **Applicazioni**.
+3. Al primo avvio: **clic destro → Apri → Apri**. L'app non è firmata con un certificato Apple, quindi Gatekeeper lo chiede una sola volta.
+
+## Stato dello sviluppo
+
+| Fase | Contenuto | Stato |
+|---|---|---|
+| 1 | Analisi del Mac | in attesa dei dati dell'iMac |
+| 2 | Architettura | proposta, vedi [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md) |
+| 3 | Interfaccia principale | **in verifica** |
+| 4 | Libreria e scansione ROM | — |
+| 5 | Motore di emulazione (MAME, FBNeo) | — |
+| 6 | DualShock 4 USB/Bluetooth | — |
+| 7 | Mappatura pulsanti e profili | — |
+| 8 | CRT, scanline, salvataggi, screenshot | — |
+| 9 | Test reali | — |
+| 10 | Versione finale installabile | — |
+
+## Provare l'interfaccia (Fase 3)
+
+Menu **Sviluppo → Carica dati di anteprima interfaccia** riempie la griglia con giochi **fittizi** per provare filtri, ricerca, preferiti e scheda. **Sviluppo → Rimuovi dati di anteprima** li toglie.
+
+Scorciatoie: **⌘F** cerca · **⌃⌘F** schermo intero · **Invio** o doppio clic avvia · **⌘O** sceglie la cartella ROM.
+
+## Compilare
+
+La compilazione avviene automaticamente su GitHub (runner macOS, target 10.15) a ogni push. In locale, su un Mac con Xcode 12.2 o successivo:
+
+```bash
+scripts/build_app.sh
+```

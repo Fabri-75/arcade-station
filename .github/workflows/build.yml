@@ -1,0 +1,41 @@
+name: Build macOS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versioni strumenti
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Compila .app (universale, target 10.15)
+        run: scripts/build_app.sh
+
+      - name: Avvio di prova e screenshot
+        run: |
+          "build/ARCADE STATION.app/Contents/MacOS/ArcadeStation" --ci-screenshot "$PWD/build/screenshot.png" &
+          PID=$!
+          for i in $(seq 1 30); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+          kill $PID 2>/dev/null || true
+          wait $PID || true
+          ls -la build/screenshot.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArcadeStation-macOS
+          path: build/ArcadeStation-*.zip
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot
+          path: build/screenshot.png
+          if-no-files-found: warn

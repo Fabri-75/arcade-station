@@ -1,0 +1,42 @@
+#!/bin/bash
+# Compila ARCADE STATION come .app universale (Intel + Apple Silicon), target macOS 10.15.
+# Uso: scripts/build_app.sh [versione]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+VERSION="${1:-0.3.0}"
+BUILD="${GITHUB_RUN_NUMBER:-1}"
+APP="build/ARCADE STATION.app"
+
+echo "==> Compilazione (arm64 + x86_64, release)"
+swift build -c release --arch arm64 --arch x86_64
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/ArcadeStation"
+
+echo "==> Creazione bundle"
+rm -rf build && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/ArcadeStation"
+sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
+[ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/" || true
+
+echo "==> Verifica compatibilità Catalina"
+lipo -info "$APP/Contents/MacOS/ArcadeStation"
+for arch in x86_64 arm64; do
+  MINOS=$(vtool -arch "$arch" -show-build "$APP/Contents/MacOS/ArcadeStation" | awk '/minos/{print $2}')
+  echo "   $arch: macOS minimo = $MINOS"
+done
+X86_MIN=$(vtool -arch x86_64 -show-build "$APP/Contents/MacOS/ArcadeStation" | awk '/minos/{print $2}')
+if [ "$X86_MIN" != "10.15" ]; then
+  echo "ERRORE: il binario Intel richiede macOS $X86_MIN invece di 10.15" >&2
+  exit 1
+fi
+# Nessuna libreria dinamica oltre a quelle di sistema.
+otool -L "$APP/Contents/MacOS/ArcadeStation" | tail -n +2 | grep -v -E "^\s+(/usr/lib/|/System/Library/)" && {
+  echo "ERRORE: dipendenze non di sistema trovate" >&2; exit 1; } || true
+
+echo "==> Firma ad-hoc (necessaria per Apple Silicon)"
+codesign --force --deep --sign - "$APP"
+codesign --verify --verbose "$APP"
+
+echo "==> Archivio"
+(cd build && ditto -c -k --sequesterRsrc --keepParent "ARCADE STATION.app" "ArcadeStation-$VERSION.zip")
+echo "Fatto: build/ArcadeStation-$VERSION.zip"

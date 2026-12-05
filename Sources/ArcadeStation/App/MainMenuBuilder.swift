@@ -1,0 +1,65 @@
+import AppKit
+
+/// Costruisce la barra dei menu in codice (nessun file .xib/.storyboard).
+enum MainMenuBuilder {
+    static func build() -> NSMenu {
+        let main = NSMenu()
+
+        // Menu applicazione
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Informazioni su ARCADE STATION",
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Nascondi ARCADE STATION", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Esci da ARCADE STATION", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        // Libreria
+        let libItem = NSMenuItem()
+        let libMenu = NSMenu(title: "Libreria")
+        libMenu.addItem(withTitle: "Scegli cartella ROM…", action: #selector(AppDelegate.chooseRomFolder(_:)), keyEquivalent: "o")
+        libMenu.addItem(withTitle: "Cerca", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "f")
+        libItem.submenu = libMenu
+        main.addItem(libItem)
+
+        // Modifica (necessario per copia/incolla nel campo di ricerca)
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Modifica")
+        editMenu.addItem(withTitle: "Taglia", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copia", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Incolla", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Seleziona tutto", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        main.addItem(editItem)
+
+        // Vista
+        let viewItem = NSMenuItem()
+        let viewMenu = NSMenu(title: "Vista")
+        let fs = NSMenuItem(title: "Schermo intero", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fs.keyEquivalentModifierMask = [.command, .control]
+        viewMenu.addItem(fs)
+        viewItem.submenu = viewMenu
+        main.addItem(viewItem)
+
+        // Sviluppo (solo fase di test interfaccia)
+        let devItem = NSMenuItem()
+        let devMenu = NSMenu(title: "Sviluppo")
+        devMenu.addItem(withTitle: "Carica dati di anteprima interfaccia", action: #selector(AppDelegate.loadPreviewData(_:)), keyEquivalent: "")
+        devMenu.addItem(withTitle: "Rimuovi dati di anteprima", action: #selector(AppDelegate.clearPreviewData(_:)), keyEquivalent: "")
+        devItem.submenu = devMenu
+        main.addItem(devItem)
+
+        // Finestra
+        let winItem = NSMenuItem()
+        let winMenu = NSMenu(title: "Finestra")
+        winMenu.addItem(withTitle: "Riduci", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        winItem.submenu = winMenu
+        main.addItem(winItem)
+        NSApp.windowsMenu = winMenu
+
+        return main
+    }
+}
