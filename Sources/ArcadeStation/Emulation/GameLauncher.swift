@@ -1,3 +1,4 @@
+import GameController
 import AppKit
 
 /// Avvia un gioco in RetroArch con il core giusto, segue il processo e riporta l'utente alla libreria.
