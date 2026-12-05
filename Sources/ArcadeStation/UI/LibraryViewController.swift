@@ -189,7 +189,11 @@ final class LibraryViewController: NSViewController {
         let chooseButton = NeonButton(title: "SCEGLI CARTELLA ROM…", color: Theme.neonPink, fontSize: 14,
                                       target: self, action: #selector(chooseRomFolderAction))
         chooseButton.identifier = NSUserInterfaceItemIdentifier("chooseButton")
-        for v in [emptyTitle, emptyText, chooseButton] { emptyStack.addArrangedSubview(v) }
+        let freeButton = NeonButton(title: "★ SCARICA GIOCHI GRATUITI", color: Theme.neonGreen, fontSize: 14,
+                                    target: self, action: #selector(downloadFreeGames))
+        freeButton.identifier = NSUserInterfaceItemIdentifier("freeButton")
+        emptyStack.alignment = .centerX
+        for v in [emptyTitle, emptyText, chooseButton, freeButton] { emptyStack.addArrangedSubview(v) }
 
         countLabel.alignment = .right
         let platforms = NSStackView()
@@ -296,6 +300,8 @@ final class LibraryViewController: NSViewController {
         emptyStack.isHidden = !isEmpty
         scrollView.isHidden = isEmpty
         let chooseButton = emptyStack.arrangedSubviews.first { $0.identifier?.rawValue == "chooseButton" }
+        let freeButton = emptyStack.arrangedSubviews.first { $0.identifier?.rawValue == "freeButton" }
+        freeButton?.isHidden = !library.games.isEmpty || library.isScanning
         if library.games.isEmpty {
             emptyTitle.stringValue = library.isScanning ? "SCANSIONE IN CORSO…" : "LA SALA È VUOTA"
             if library.isScanning {
@@ -330,6 +336,13 @@ final class LibraryViewController: NSViewController {
     @objc private func platformTapped(_ sender: NeonButton) {
         platform = sender.tag >= 0 ? Platform.allCases[sender.tag] : nil
         reload(keepSelection: true)
+    }
+
+    @objc func downloadFreeGames() {
+        guard let window = view.window else { return }
+        FreeGames.runInteractive(library: library, window: window) { [weak self] text in
+            self?.scanLabel.stringValue = text
+        }
     }
 
     @objc func openRomManager() {

@@ -13,6 +13,7 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
     private lazy var removeButton = NeonButton(title: "− RIMUOVI", color: Theme.neonPink, fontSize: 12, target: self, action: #selector(removeFolder))
     private lazy var importButton = NeonButton(title: "⇩ IMPORTA ROM…", color: Theme.neonYellow, fontSize: 12, target: self, action: #selector(importRoms))
     private lazy var revealButton = NeonButton(title: "APRI NEL FINDER", color: Theme.textSecondary, fontSize: 12, target: self, action: #selector(reveal))
+    private lazy var freeButton = NeonButton(title: "★ GIOCHI GRATUITI", color: Theme.neonGreen, fontSize: 12, target: self, action: #selector(freeGames))
     private lazy var closeButton = NeonButton(title: "CHIUDI", color: Theme.neonCyan, fontSize: 13, target: self, action: #selector(close))
     private var observers: [NSObjectProtocol] = []
 
@@ -74,7 +75,7 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
         folderButtons.spacing = 10
         folderButtons.translatesAutoresizingMaskIntoConstraints = false
 
-        for v in [title, foldersTitle, tableScroll, folderButtons, scanButton, progress, progressLabel, summaryLabel, detailsScroll, closeButton] as [NSView] {
+        for v in [title, foldersTitle, tableScroll, folderButtons, scanButton, progress, progressLabel, summaryLabel, detailsScroll, freeButton, closeButton] as [NSView] {
             root.addSubview(v)
         }
         NSLayoutConstraint.activate([
@@ -104,6 +105,8 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
             detailsScroll.trailingAnchor.constraint(equalTo: tableScroll.trailingAnchor),
             detailsScroll.bottomAnchor.constraint(equalTo: closeButton.topAnchor, constant: -16),
             closeButton.trailingAnchor.constraint(equalTo: tableScroll.trailingAnchor),
+            freeButton.leadingAnchor.constraint(equalTo: tableScroll.leadingAnchor),
+            freeButton.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor),
             closeButton.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20),
         ])
     }
@@ -278,6 +281,13 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
                     if !result.copied.isEmpty { self.library.rescan() }
                 }
             }
+        }
+    }
+
+    @objc private func freeGames() {
+        guard let window = view.window else { return }
+        FreeGames.runInteractive(library: library, window: window) { [weak self] text in
+            if !text.isEmpty { self?.progressLabel.stringValue = text }
         }
     }
 

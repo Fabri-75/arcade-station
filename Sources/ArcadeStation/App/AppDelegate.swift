@@ -38,6 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindowController?.libraryViewController.openRomManager()
     }
 
+    @objc func downloadFreeGames(_ sender: Any?) {
+        mainWindowController?.libraryViewController.downloadFreeGames()
+    }
+
     @objc func rescanLibrary(_ sender: Any?) {
         library.rescan()
     }

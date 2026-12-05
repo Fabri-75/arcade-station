@@ -25,21 +25,32 @@ jobs:
       - name: Compila .app (universale, target 10.15)
         run: scripts/build_app.sh
 
-      - name: Avvio di prova e screenshot
+      - name: Giochi gratuiti mamedev.org per il test reale
         run: |
-          "build/ARCADE STATION.app/Contents/MacOS/ArcadeStation" --ci-screenshot "$PWD/build/screenshot.png" &
-          PID=$!
-          for i in $(seq 1 30); do kill -0 $PID 2>/dev/null || break; sleep 1; done
-          kill $PID 2>/dev/null || true
-          wait $PID || true
-          ls -la build/screenshot.png
+          mkdir -p build/freeroms
+          for g in alienar carpolo circus crash fax fireone gridlee hardhat looping ripcord robby robotbwl sidetrac spectar starfire supertnk targ teetert victory; do
+            curl -sfL --retry 2 -o "build/freeroms/$g.zip" "https://www.mamedev.org/roms/$g/$g.zip" || echo "download fallito: $g"
+          done
+          # File di prova: un set reso incompleto di proposito e un file sconosciuto
+          FIRST=$(unzip -Z1 build/freeroms/circus.zip | head -1)
+          zip -q -d build/freeroms/circus.zip "$FIRST" && echo "circus: rimosso $FIRST
+          echo "non sono una rom" > build/freeroms/note-utente.bin
+          ls -la build/freeroms
+
+      - name: Avvio di prova (interfaccia)
+        run: scripts/ci_run_app.sh "$PWD/build/screenshot-ui.png"
+
+      - name: Avvio di prova (scansione reale)
+        run: scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-romdir "$PWD/build/freeroms"
 
       - name: Screenshot nel log (per la revisione remota)
         run: |
-          sips -s format jpeg -s formatOptions 80 -Z 1600 build/screenshot.png --out build/screenshot.jpg >/dev/null
-          echo "=====BEGIN SCREENSHOT====="
-          base64 -b 76 -i build/screenshot.jpg
-          echo "=====END SCREENSHOT====="
+          for s in screenshot-ui screenshot; do
+            sips -s format jpeg -s formatOptions 80 -Z 1600 build/$s.png --out build/$s.jpg >/dev/null
+            echo "=====BEGIN $s====="
+            base64 -b 76 -i build/$s.jpg
+            echo "=====END $s====="
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -50,5 +61,5 @@ jobs:
         if: always()
         with:
           name: screenshot
-          path: build/screenshot.png
+          path: build/screenshot*.png
           if-no-files-found: warn

@@ -1,25 +1,50 @@
 import AppKit
 
 /// Solo per la verifica automatica (GitHub Actions):
-/// `ArcadeStation --ci-screenshot /percorso/out.png` carica i dati di anteprima in una
-/// cartella dati temporanea, fotografa la propria finestra e chiude l'app.
+///   ArcadeStation --ci-screenshot out.png                    → interfaccia con dati di anteprima
+///   ArcadeStation --ci-screenshot out.png --ci-romdir <dir>  → scansione reale di <dir> col catalogo incluso
+/// Fotografa la propria finestra e chiude l'app.
 enum CIScreenshot {
-    static func requestedPath() -> String? {
+    static func argument(_ name: String) -> String? {
         let args = CommandLine.arguments
-        guard let i = args.firstIndex(of: "--ci-screenshot"), i + 1 < args.count else { return nil }
+        guard let i = args.firstIndex(of: name), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
 
+    static func requestedPath() -> String? { argument("--ci-screenshot") }
+
     static func run(library: LibraryStore, window: NSWindow?, outputPath: String) {
-        library.loadPreviewCatalog()
-        if let first = library.games.first { library.toggleFavorite(first) }
         window?.setContentSize(NSSize(width: 1440, height: 900))
         window?.center()
 
+        if let romDir = argument("--ci-romdir") {
+            do {
+                let catalog = try GameCatalog.loadBundled()
+                print("CI catalogo: fbneo=\(catalog.fbneo.count) mame=\(catalog.mame.count) c64=\(catalog.c64.count)")
+            } catch {
+                print("CI catalogo ERRORE: \(error)")
+            }
+            library.clearPreviewCatalog()
+            library.setRomFolders([romDir])
+            let start = Date()
+            library.rescan { report in
+                let r = report ?? ScanReport()
+                print(String(format: "CI scansione in %.2fs: pronti=%d incompleti=%d senzaBIOS=%d nonverificabili=%d nonriconosciuti=%d",
+                             Date().timeIntervalSince(start), r.playable, r.incomplete, r.missingBios, r.unverified, r.unrecognized.count))
+                for g in library.games { print("CI gioco: \(g.setName ?? g.id) | \(g.title) | \(g.year ?? "-") | \(g.genre.rawValue) | \(g.emulator.rawValue) | \(g.status.rawValue)") }
+                selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+            }
+        } else {
+            library.loadPreviewCatalog()
+            if let first = library.games.first { library.toggleFavorite(first) }
+            selectAndShoot(library: library, window: window, outputPath: outputPath, select: 1, cleanup: true)
+        }
+    }
+
+    private static func selectAndShoot(library: LibraryStore, window: NSWindow?, outputPath: String, select: Int, cleanup: Bool) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            // Seleziona la seconda card per mostrare anche la scheda gioco.
-            if let cv = findCollectionView(in: window?.contentView), cv.numberOfItems(inSection: 0) > 1 {
-                let ip = IndexPath(item: 1, section: 0)
+            if let cv = findCollectionView(in: window?.contentView), cv.numberOfItems(inSection: 0) > select {
+                let ip = IndexPath(item: select, section: 0)
                 cv.selectItems(at: [ip], scrollPosition: [])
                 cv.delegate?.collectionView?(cv, didSelectItemsAt: [ip])
             }
@@ -35,7 +60,7 @@ enum CIScreenshot {
                 }
             }
             print(ok ? "CI screenshot salvato: \(outputPath)" : "CI screenshot FALLITO")
-            library.clearPreviewCatalog()
+            if cleanup { library.clearPreviewCatalog() }
             library.saveNow()
             exit(ok ? 0 : 1)
         }
