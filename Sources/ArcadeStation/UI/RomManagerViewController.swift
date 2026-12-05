@@ -138,10 +138,10 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
         if !library.isScanning { progressLabel.stringValue = "Ultima scansione: \(df.string(from: r.date))" }
         summaryLabel.stringValue = "✔ \(r.playable) PRONTI   ⚠ \(r.incomplete) INCOMPLETI   ⚠ \(r.missingBios) SENZA BIOS   ? \(r.unverified) NON VERIFICABILI"
         summaryLabel.textColor = Theme.neonGreen
-        setDetails(detailsText(for: r))
+        setDetails(reportText(for: r))
     }
 
-    private func detailsText(for r: ScanReport) -> NSAttributedString {
+    private func reportText(for r: ScanReport) -> NSAttributedString {
         let out = NSMutableAttributedString()
         func heading(_ s: String) {
             out.append(NSAttributedString(string: s + "\n", attributes: [.font: Theme.display(12), .foregroundColor: Theme.neonCyan]))
