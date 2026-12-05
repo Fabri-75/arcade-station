@@ -17,8 +17,8 @@ La tua sala giochi arcade personale per macOS: libreria con copertine, generi, p
 | Fase | Contenuto | Stato |
 |---|---|---|
 | 1 | Analisi del Mac | ✅ [docs/FASE1_ANALISI_MAC.md](docs/FASE1_ANALISI_MAC.md) |
-| 2 | Architettura | proposta, vedi [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md) |
-| 3 | Interfaccia principale | **in verifica** |
+| 2 | Architettura | ✅ [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md) |
+| 3 | Interfaccia principale | ✅ build CI · **da provare sull'iMac** |
 | 4 | Libreria e scansione ROM | — |
 | 5 | Motore di emulazione (MAME, FBNeo) | — |
 | 6 | DualShock 4 USB/Bluetooth | — |
