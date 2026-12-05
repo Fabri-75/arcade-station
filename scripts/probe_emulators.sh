@@ -1,42 +1,35 @@
 #!/bin/bash
-# Verifica dettagliata: versione minima macOS di RetroArch e core, giochi gratuiti mamedev.org.
+# Probe Fase 5: struttura di RetroArch e avvio headless di un gioco gratuito.
 set -uo pipefail
 W=$(mktemp -d); cd "$W"
-
-vermin() {  # stampa la versione minima macOS (LC_BUILD_VERSION o LC_VERSION_MIN_MACOSX)
-  otool -arch x86_64 -l "$1" 2>/dev/null | awk '/LC_VERSION_MIN_MACOSX/{f=1} /LC_BUILD_VERSION/{g=1} f&&/version/{print "min="$2; f=0} g&&/minos/{print "min="$2; g=0}' | head -1
-}
-
-echo "=== RetroArch 1.22.2 x86_64 ==="
 curl -sfL -o ra.dmg https://buildbot.libretro.com/stable/1.22.2/apple/osx/x86_64/RetroArch.dmg
 MP=$(hdiutil attach -nobrowse -readonly ra.dmg | tail -1 | awk -F'\t' '{print $NF}')
-APP="$MP/RetroArch.app"
-echo "binario: $(vermin "$APP/Contents/MacOS/RetroArch")"
-echo "dipendenze non di sistema:"; otool -L "$APP/Contents/MacOS/RetroArch" | tail -n +2 | grep -vE "^\s+(/usr/lib|/System)" || echo "   nessuna"
-ls "$APP/Contents/Frameworks" 2>/dev/null | sed 's/^/framework: /'
-for f in "$APP"/Contents/Frameworks/*/Versions/A/* "$APP"/Contents/Frameworks/*.dylib; do [ -f "$f" ] && echo "$(basename "$f"): $(vermin "$f")"; done 2>/dev/null
-du -sh "$APP"; du -sh "$APP"/Contents/Resources/* 2>/dev/null | sort -h | tail -6
-"$APP/Contents/MacOS/RetroArch" --version 2>&1 | head -3
-"$APP/Contents/MacOS/RetroArch" --help 2>&1 | grep -E "^\s+-(L|c|f|-appendconfig|-fullscreen|-config|-verbose)" | head -10
-hdiutil detach "$MP" -quiet
-
-echo "=== Core x86_64 ==="
-for c in fbneo mame2003_plus vice_x64sc mame; do
-  curl -sfL -o c.zip "https://buildbot.libretro.com/nightly/apple/osx/x86_64/latest/${c}_libretro.dylib.zip" && unzip -oq c.zip
-  D="${c}_libretro.dylib"
-  echo "$c: $(vermin "$D")  deps: $(otool -L "$D" | tail -n +2 | grep -vE "^\s+(/usr/lib|/System)" | tr -d '\t' | tr '\n' ' ')"
-  rm -f c.zip "$D"
-done
-
-echo "=== Pagina gioco gratuito mamedev ==="
-curl -sL https://www.mamedev.org/roms/gridlee/ | sed 's/<[^>]*>/ /g' | tr -s ' \n' | grep -iE "licen|commercial|download|zip|distribut" | head -12
-curl -sL https://www.mamedev.org/roms/gridlee/ | grep -oE 'href="[^"]+"' | grep -vE "css|_include|//|html|#|^href=\"/\"" | head -10
-echo "=== Contenuto archivi gratuiti (nome crc) ==="
-for g in gridlee robby supertnk; do
-  Z=$(curl -sL "https://www.mamedev.org/roms/$g/" | grep -oE 'href="[^"]+\.zip"' | head -1 | sed 's/href="//;s/"//')
-  echo "$g -> $Z"
-  case "$Z" in http*) U="$Z";; /*) U="https://www.mamedev.org$Z";; *) U="https://www.mamedev.org/roms/$g/$Z";; esac
-  curl -sfL -o g.zip "$U" && unzip -lv g.zip | awk 'NR>3 && $7 ~ /^[0-9a-f]{8}$/ {print "   " $8, $7, $1}'
-  rm -f g.zip
-done
+cp -R "$MP/RetroArch.app" . ; hdiutil detach "$MP" -quiet
+echo "=== Struttura ==="; find RetroArch.app -maxdepth 3 | head -40
+echo "=== assets.zip (cartelle principali) ==="
+unzip -l RetroArch.app/Contents/Resources/assets.zip | awk '{print $4}' | cut -d/ -f1 | sort | uniq -c | sort -rn | head -20
+unzip -l RetroArch.app/Contents/Resources/assets.zip | grep -i "autoconfig.*\(dualshock\|ps4\|sony\|wireless controller\)" | head -10
+unzip -l RetroArch.app/Contents/Resources/assets.zip | grep -iE "shaders.*crt" | head -10
+/usr/libexec/PlistBuddy -c Print RetroArch.app/Contents/Info.plist | head -30
+echo "=== Rosetta ==="; arch -x86_64 /usr/bin/true && echo "rosetta OK" || echo "rosetta NO"
+for c in fbneo; do curl -sfL -o c.zip "https://buildbot.libretro.com/nightly/apple/osx/x86_64/latest/${c}_libretro.dylib.zip" && unzip -oq c.zip; done
+curl -sfL -o gridlee.zip https://www.mamedev.org/roms/gridlee/gridlee.zip
+cat > test.cfg <<CFG
+video_driver = "gl"
+menu_driver = "rgui"
+audio_driver = "null"
+video_fullscreen = "false"
+config_save_on_exit = "false"
+screenshot_directory = "$W/shots"
+savefile_directory = "$W/saves"
+system_directory = "$W/system"
+log_verbosity = "true"
+CFG
+mkdir -p shots saves system
+echo "=== Avvio headless gridlee (FBNeo) ==="
+./RetroArch.app/Contents/MacOS/RetroArch --verbose -L fbneo_libretro.dylib --config test.cfg --max-frames=400 --max-frames-ss --max-frames-ss-path="$W/shots/gridlee.png" gridlee.zip > ra.log 2>&1 &
+PID=$!; for i in $(seq 1 90); do kill -0 $PID 2>/dev/null || break; sleep 1; done; kill $PID 2>/dev/null; wait $PID; echo "exit=$?"
+grep -iE "error|fail|warn|loaded|core|content|video|screenshot" ra.log | head -40
+ls -la shots
+for f in shots/*.png; do [ -f "$f" ] && { sips -s format jpeg -Z 800 "$f" --out g.jpg >/dev/null; echo "=====BEGIN game====="; base64 -b 76 -i g.jpg; echo "=====END game====="; }; done
 echo FINE
