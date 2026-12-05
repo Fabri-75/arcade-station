@@ -14,6 +14,7 @@ enum CIScreenshot {
     static func requestedPath() -> String? { argument("--ci-screenshot") }
 
     static func run(library: LibraryStore, launcher: GameLauncher, window: NSWindow?, outputPath: String) {
+        setvbuf(stdout, nil, _IOLBF, 0)  // righe subito nel log anche se il processo viene interrotto
         window?.setContentSize(NSSize(width: 1440, height: 900))
         window?.center()
 
@@ -61,8 +62,8 @@ enum CIScreenshot {
                             print("CI chiusura: \(g.title) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
                             // Fase 8: stato e screenshot salvati durante la partita, poi ripresa dallo stato.
                             let states = SaveData.states(for: g)
-                            let shots = SaveData.screenshots(for: g)
-                            print("CI salvataggi: stati=\(states.map { $0.slot }) miniatura=\(states.first?.thumbnail != nil) screenshot=\(shots.count)")
+                            let shotList = SaveData.screenshots(for: g)
+                            print("CI salvataggi: stati=\(states.map { $0.slot }) miniatura=\(states.first?.thumbnail != nil) screenshot=\(shotList.count)")
                             guard let slot = states.first?.slot else {
                                 selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false); return
                             }
@@ -70,7 +71,10 @@ enum CIScreenshot {
                                 let log = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
                                 let line = log.split(separator: "\n").first { $0.contains("[State]") && $0.localizedCaseInsensitiveContains("entry") }
                                 print("CI ripresa: slot=\(slot) codice=\(o.exitCode) log=\(line.map(String.init) ?? "nessuna riga [State] entry")")
-                                selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                                testFilters(Array(GameSettings.VideoFilter.allCases.dropFirst()), game: g, launcher: launcher, shotsDir: shots) {
+                                    GameSettings.videoFilter = .none
+                                    selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                                }
                             }
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
@@ -94,10 +98,7 @@ enum CIScreenshot {
         guard let game = games.first else { done(); return }
         let name = (game.setName ?? "c64-" + game.title).replacingOccurrences(of: " ", with: "_")
         let args = ["--max-frames=1500", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
-        // Fase 8: ogni gioco di prova con un filtro video diverso.
-        let filters: [String: GameSettings.VideoFilter] = ["gridlee": .scanlines, "robby": .crtEasymode, "supertnk": .crtGeom]
-        GameSettings.videoFilter = filters[game.setName ?? ""] ?? (game.platform == .c64 ? .crtLottes : .none)
-        print("CI filtro: \(game.title) → \(GameSettings.videoFilter.rawValue)")
+        GameSettings.videoFilter = .none
         // Prova del ponte controller: per il C64 si "preme" il fuoco del giocatore 1 dal 12° secondo.
         var padTimer: Timer?
         if game.platform == .c64 {
@@ -115,6 +116,26 @@ enum CIScreenshot {
             let shaderLines = log.split(separator: "\n").filter { $0.contains("[Shaders]") || $0.contains("[GLSL]") && $0.contains("rror") }
             print("CI shader: \(game.title): " + (shaderLines.prefix(3).joined(separator: " | ")))
             playSequentially(Array(games.dropFirst()), launcher: launcher, shotsDir: shotsDir, done: done)
+        }
+    }
+
+    /// Fase 8: una breve partita per ogni filtro video, con tempo misurato e screenshot.
+    private static func testFilters(_ filters: [GameSettings.VideoFilter], game: Game, launcher: GameLauncher,
+                                    shotsDir: String, done: @escaping () -> Void) {
+        guard let f = filters.first else { done(); return }
+        GameSettings.videoFilter = f
+        var finished = false
+        launcher.launch(game, extraArguments: ["--max-frames=240", "--max-frames-ss",
+                                               "--max-frames-ss-path=\(shotsDir)/filter-\(f.rawValue).png"]) { o in
+            finished = true
+            let log = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
+            let lines = log.split(separator: "\n").filter { $0.contains("[Shaders]") || ($0.contains("GLSL") && $0.localizedCaseInsensitiveContains("error")) }
+            print("CI filtro \(f.rawValue): codice=\(o.exitCode) durata=\(Int(o.duration))s fps≈\(o.duration > 0 ? Int(240 / o.duration) : 0) | "
+                  + lines.prefix(2).joined(separator: " | "))
+            testFilters(Array(filters.dropFirst()), game: game, launcher: launcher, shotsDir: shotsDir, done: done)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
+            if !finished { print("CI filtro \(f.rawValue): oltre 45 s, chiudo"); launcher.stop() }
         }
     }
 
