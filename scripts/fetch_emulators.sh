@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 RA_VERSION=1.22.2
 OUT=build/Emulators
-STAMP="retroarch-$RA_VERSION-portable"
+STAMP="retroarch-$RA_VERSION-portable-signed"
 if [ -f "$OUT/VERSION" ] && grep -q "^$STAMP" "$OUT/VERSION" && [ -x "$OUT/RetroArch.app/Contents/MacOS/RetroArch" ]; then
   echo "Emulatori già pronti: $(cat "$OUT/VERSION")"; exit 0
 fi
@@ -32,6 +32,10 @@ for c in fbneo mame2003_plus vice_x64sc; do
   curl -sSfL --retry 3 -o c.zip "https://buildbot.libretro.com/nightly/apple/osx/x86_64/latest/${c}_libretro.dylib.zip"
   unzip -oq c.zip -d ../Emulators/cores
 done
+# Firma ad-hoc di RetroArch (Info.plist modificato) e dei core: senza firma valida macOS li blocca.
+codesign --force --deep --sign - ../Emulators/RetroArch.app
+for d in ../Emulators/cores/*.dylib; do codesign --force --sign - "$d"; done
+codesign --verify --deep --strict ../Emulators/RetroArch.app && echo "firma RetroArch valida"
 cd ../..
 rm -rf build/ra-tmp
 echo "$STAMP $(date -u +%Y-%m-%d)" > "$OUT/VERSION"

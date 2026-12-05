@@ -50,6 +50,11 @@ done
 echo "   dipendenze: solo librerie di sistema"
 
 echo "==> Firma ad-hoc (necessaria per Apple Silicon)"
+# I componenti annidati in Resources non sono coperti da --deep: verifichiamo che siano firmati.
+if [ -d "$APP/Contents/Resources/Emulators/RetroArch.app" ]; then
+  codesign --verify --deep --strict "$APP/Contents/Resources/Emulators/RetroArch.app" || {
+    echo "ERRORE: firma di RetroArch non valida" >&2; exit 1; }
+fi
 codesign --force --deep --sign - "$APP"
 codesign --verify --verbose "$APP"
 
