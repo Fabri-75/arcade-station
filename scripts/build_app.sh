@@ -30,8 +30,14 @@ if [ "$X86_MIN" != "10.15" ]; then
   exit 1
 fi
 # Nessuna libreria dinamica oltre a quelle di sistema.
-otool -L "$APP/Contents/MacOS/ArcadeStation" | tail -n +2 | grep -v -E "^\s+(/usr/lib/|/System/Library/)" && {
-  echo "ERRORE: dipendenze non di sistema trovate" >&2; exit 1; } || true
+for arch in x86_64 arm64; do
+  EXTRA=$(otool -arch "$arch" -L "$APP/Contents/MacOS/ArcadeStation" | grep -E "^[[:space:]]" \
+          | grep -v -E "^[[:space:]]+(/usr/lib/|/System/Library/)" || true)
+  if [ -n "$EXTRA" ]; then
+    echo "ERRORE ($arch): dipendenze non di sistema trovate:" >&2; echo "$EXTRA" >&2; exit 1
+  fi
+done
+echo "   dipendenze: solo librerie di sistema"
 
 echo "==> Firma ad-hoc (necessaria per Apple Silicon)"
 codesign --force --deep --sign - "$APP"
