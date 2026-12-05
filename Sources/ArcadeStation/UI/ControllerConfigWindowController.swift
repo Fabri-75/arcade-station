@@ -16,9 +16,10 @@ final class ControllerConfigWindowController: NSWindowController {
     private var rowPopups: [PadButton: NSPopUpButton] = [:]
     private var timer: Timer?
     private var lastPhysical: UInt16 = 0
+    private var currentGame: Game?
 
     convenience init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 640),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 610),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "Configura tasti del controller"
         w.appearance = NSAppearance(named: .darkAqua)
@@ -30,15 +31,15 @@ final class ControllerConfigWindowController: NSWindowController {
 
     /// Mostra la finestra; se c'è un gioco selezionato, propone anche il profilo "solo questo gioco".
     func show(for game: Game?) {
+        currentGame = game
         scopes = [.standard] + EmulatorKind.allCases.map { .emulator($0) }
         if let g = game { scopes.append(.game(id: g.id, title: g.title)) }
         scopePopup.removeAllItems()
         for s in scopes {
             scopePopup.addItem(withTitle: s.displayName + (profiles.has(s) ? "" : "  (usa il profilo generale)"))
         }
-        let initial: ControllerProfiles.Scope = game.map { profiles.resolve(for: $0).scope } ?? .standard
-        let pick = game.map { ControllerProfiles.Scope.game(id: $0.id, title: $0.title) }
-        select(scopes.firstIndex(of: profiles.has(pick ?? .standard) ? (pick ?? .standard) : initial) ?? 0)
+        // Aperta da un gioco: si modifica il profilo di quel gioco (creato alla prima modifica).
+        select(game == nil ? 0 : scopes.count - 1)
         window?.center()
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
@@ -88,7 +89,7 @@ final class ControllerConfigWindowController: NSWindowController {
         let fightInfo = Theme.label("Picchiaduro 6 tasti (FBNeo, es. Street Fighter II): ▢ △ R1 pugni, ✕ ◯ R2 calci.",
                                     font: Theme.body(11), color: Theme.textSecondary)
         let quitInfo = Theme.label("", font: Theme.body(11), color: Theme.textSecondary)
-        quitInfo.stringValue = "Uscita dal gioco: \(ControllerSettings.quitCombo.title) (menu Controller). Le modifiche si salvano subito."
+        quitInfo.stringValue = "Uscita dal gioco: \(ControllerSettings.quitCombo.title). Le modifiche si salvano subito."
         scopeInfo.lineBreakMode = .byWordWrapping
         scopeInfo.preferredMaxLayoutWidth = 500
 
@@ -137,11 +138,18 @@ final class ControllerConfigWindowController: NSWindowController {
             mapping = m
             scopeInfo.stringValue = "Profilo personalizzato: \(scope.displayName)."
         } else {
-            // Nessun profilo proprio: si parte da quello che verrebbe usato, e lo si crea alla prima modifica.
-            mapping = profiles.mapping(for: .standard) ?? .standard
+            // Nessun profilo proprio: si mostra quello che verrebbe usato, e lo si crea alla prima modifica.
+            let inherited: (ButtonMapping, String)
+            if case .game = scope, let g = currentGame {
+                let r = profiles.resolve(for: g)
+                inherited = (r.mapping, r.scope.displayName)
+            } else {
+                inherited = (profiles.mapping(for: .standard) ?? .standard, ControllerProfiles.Scope.standard.displayName)
+            }
+            mapping = inherited.0
             scopeInfo.stringValue = scope == .standard
                 ? "Disposizione standard."
-                : "Nessun profilo proprio: ora usa il profilo predefinito. Cambia un tasto per creare questo profilo."
+                : "Ora usa: \(inherited.1). Cambia un tasto per creare un profilo solo per questa voce."
         }
         refreshRows()
     }

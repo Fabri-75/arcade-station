@@ -20,10 +20,19 @@ final class GameDetailView: NSView {
     private let summaryLabel = Theme.label("", font: Theme.body(13), color: Theme.textPrimary)
     private lazy var playButton = NeonButton(title: "▶ GIOCA", color: Theme.neonGreen, fontSize: 20,
                                              target: self, action: #selector(play))
-    private lazy var controlsButton = NeonButton(title: "🎮 TASTI DEL CONTROLLER", color: Theme.neonCyan, fontSize: 12,
+    private lazy var controlsButton = NeonButton(title: "🎮 TASTI", color: Theme.neonCyan, fontSize: 12,
                                                  target: self, action: #selector(controls))
     private lazy var favoriteButton = NeonButton(title: "☆ PREFERITO", color: Theme.neonYellow, fontSize: 12,
                                                  target: self, action: #selector(toggleFavorite))
+
+    private lazy var secondaryRow: NSStackView = {
+        let row = NSStackView(views: [favoriteButton, controlsButton])
+        row.orientation = .horizontal
+        row.distribution = .fillEqually
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        return row
+    }()
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -45,7 +54,7 @@ final class GameDetailView: NSView {
         content.alignment = .leading
         content.spacing = 10
         content.translatesAutoresizingMaskIntoConstraints = false
-        for v in [cover, titleLabel, metaLabel, statusLabel, summaryLabel, playButton, favoriteButton, controlsButton] as [NSView] {
+        for v in [cover, titleLabel, metaLabel, statusLabel, summaryLabel, playButton, secondaryRow] as [NSView] {
             content.addArrangedSubview(v)
         }
         content.setCustomSpacing(18, after: summaryLabel)
@@ -62,8 +71,9 @@ final class GameDetailView: NSView {
             cover.heightAnchor.constraint(equalTo: cover.widthAnchor, multiplier: 1.25),
             playButton.widthAnchor.constraint(equalTo: content.widthAnchor),
             playButton.heightAnchor.constraint(equalToConstant: 52),
-            favoriteButton.widthAnchor.constraint(equalTo: content.widthAnchor),
-            controlsButton.widthAnchor.constraint(equalTo: content.widthAnchor),
+            secondaryRow.widthAnchor.constraint(equalTo: content.widthAnchor),
+            favoriteButton.heightAnchor.constraint(equalToConstant: 30),
+            controlsButton.heightAnchor.constraint(equalToConstant: 30),
         ])
         show(nil, favorite: false)
     }
@@ -97,7 +107,7 @@ final class GameDetailView: NSView {
         default: break
         }
         summaryLabel.stringValue = text
-        favoriteButton.setNeonTitle(favorite ? "★ NEI PREFERITI" : "☆ AGGIUNGI AI PREFERITI")
+        favoriteButton.setNeonTitle(favorite ? "★ PREFERITO" : "☆ PREFERITI")
         favoriteButton.isActive = favorite
         playButton.isEnabled = game.status.isPlayable
     }
