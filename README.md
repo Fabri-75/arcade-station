@@ -20,8 +20,8 @@ La tua sala giochi personale per macOS: giochi **arcade** e **Commodore 64**, co
 | 2 | Architettura | ✅ [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md) |
 | 3 | Interfaccia principale | ✅ |
 | 4 | Libreria e scansione ROM (arcade + C64) | ✅ |
-| 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | ✅ test CI · **da provare sull'iMac** |
-| 6 | DualShock 4 USB/Bluetooth | — |
+| 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | ✅ |
+| 6 | DualShock 4 USB/Bluetooth | ✅ test CI · **da provare sull'iMac** |
 | 7 | Mappatura pulsanti e profili | — |
 | 8 | CRT, scanline, salvataggi, screenshot | — |
 | 9 | Test reali | — |
@@ -54,6 +54,19 @@ Seleziona un gioco e premi **▶ GIOCA** (oppure Invio o doppio clic): il gioco 
 | F2 / F4 | Salva / carica lo stato |
 | F8 | Screenshot |
 | F1 | Menu di RetroArch |
+
+### DualShock 4
+
+USB o Bluetooth (Preferenze di Sistema → Bluetooth, tieni premuti SHARE + PS). ARCADE STATION legge il pad con GameController e lo passa a RetroArch (gamepad di rete locale, porte 55400/55401).
+
+| Pad | Funzione |
+|---|---|
+| Croce, Cerchio, Quadrato, Triangolo, L1, R1 | Pulsanti di gioco |
+| Croce direzionale / levetta sinistra | Movimento |
+| SHARE | Gettone |
+| OPTIONS | Start |
+| **OPTIONS + SHARE tenuti 1 s** | **Esci e torna alla libreria** (configurabile nel menu Controller) |
+| L3 + R3 | Menu di RetroArch |
 
 Salvataggi, stati e screenshot si trovano in *Aiuto → Apri cartella screenshot e salvataggi*.
 Al primo avvio l'emulatore viene copiato in `~/Library/Application Support/ArcadeStation/Emulators` (qualche secondo).
