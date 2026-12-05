@@ -1,0 +1,123 @@
+import AppKit
+
+/// Avvia un gioco in RetroArch con il core giusto, segue il processo e riporta l'utente alla libreria.
+final class GameLauncher {
+    static let stateChanged = Notification.Name("GameLauncherStateChanged")
+
+    struct Outcome {
+        let game: Game
+        let exitCode: Int32
+        let duration: TimeInterval
+        let error: String?       // messaggio per l'utente se l'avvio è fallito
+    }
+
+    private(set) var running: Game?
+    private var process: Process?
+    private var startDate = Date()
+
+    var isRunning: Bool { running != nil }
+
+    /// Avvia il gioco. `extraArguments` serve ai test automatici.
+    func launch(_ game: Game, extraArguments: [String] = [], completion: @escaping (Outcome) -> Void) {
+        guard running == nil else { return }
+        guard let romPath = game.romPath, FileManager.default.fileExists(atPath: romPath) else {
+            completion(Outcome(game: game, exitCode: -1, duration: 0, error: "Il file del gioco non si trova più: \(game.romPath ?? "?")"))
+            return
+        }
+        running = game
+        notify()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            do {
+                try EmulatorInstaller.ensureInstalled()
+                try RetroArchConfig.write()
+            } catch {
+                DispatchQueue.main.async { self.finish(game, code: -1, error: error.localizedDescription, completion: completion) }
+                return
+            }
+            let core = EmulatorInstaller.coreURL(for: game.emulator)
+            guard FileManager.default.fileExists(atPath: core.path) else {
+                DispatchQueue.main.async {
+                    self.finish(game, code: -1, error: "Manca il core \(core.lastPathComponent) per \(game.emulator.displayName).", completion: completion)
+                }
+                return
+            }
+            let p = Process()
+            p.executableURL = EmulatorInstaller.retroArchBinary
+            p.arguments = ["--verbose", "-L", core.path, "--config", RetroArchConfig.configFile.path] + extraArguments + [romPath]
+            FileManager.default.createFile(atPath: RetroArchConfig.lastLogFile.path, contents: nil)
+            if let log = try? FileHandle(forWritingTo: RetroArchConfig.lastLogFile) {
+                p.standardOutput = log
+                p.standardError = log
+            }
+            p.terminationHandler = { proc in
+                DispatchQueue.main.async {
+                    let quick = Date().timeIntervalSince(self.startDate) < 4
+                    var err: String?
+                    if proc.terminationStatus != 0 || (quick && extraArguments.isEmpty && self.logShowsFailure()) {
+                        err = "L'emulatore si è chiuso subito (codice \(proc.terminationStatus)).\n\n" + self.logTail()
+                    }
+                    self.finish(game, code: proc.terminationStatus, error: err, completion: completion)
+                }
+            }
+            AppLog.write("Avvio \(game.title) [\(game.setName ?? game.id)] con \(core.lastPathComponent)")
+            do {
+                self.startDate = Date()
+                try p.run()
+                DispatchQueue.main.async { self.process = p }
+            } catch {
+                DispatchQueue.main.async {
+                    self.finish(game, code: -1, error: "Impossibile avviare RetroArch: \(error.localizedDescription)", completion: completion)
+                }
+            }
+        }
+    }
+
+    /// Chiude il gioco in corso (comando QUIT a RetroArch, poi terminazione forzata se serve).
+    func stop() {
+        guard let p = process, p.isRunning else { return }
+        RetroArchCommand.send("QUIT")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if p.isRunning { p.terminate() } }
+    }
+
+    private func finish(_ game: Game, code: Int32, error: String?, completion: (Outcome) -> Void) {
+        let duration = Date().timeIntervalSince(startDate)
+        AppLog.write("Fine \(game.title): codice \(code), \(Int(duration)) s\(error != nil ? ", errore" : "")")
+        running = nil
+        process = nil
+        notify()
+        completion(Outcome(game: game, exitCode: code, duration: duration, error: error))
+    }
+
+    private func notify() { NotificationCenter.default.post(name: GameLauncher.stateChanged, object: self) }
+
+    private func logTail(lines: Int = 12) -> String {
+        guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return "" }
+        let interesting = text.split(separator: "\n").filter { $0.contains("[ERROR]") || $0.contains("[WARN]") || $0.localizedCaseInsensitiveContains("fail") }
+        return (interesting.isEmpty ? Array(text.split(separator: "\n").suffix(lines)) : Array(interesting.suffix(lines))).joined(separator: "\n")
+    }
+
+    private func logShowsFailure() -> Bool {
+        guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return false }
+        return text.contains("Failed to load content") || text.contains("[ERROR] [Content]")
+    }
+}
+
+/// Comandi di rete di RetroArch (UDP su localhost): QUIT, PAUSE_TOGGLE, SAVE_STATE, LOAD_STATE, SCREENSHOT, MENU_TOGGLE…
+enum RetroArchCommand {
+    static func send(_ command: String) {
+        let fd = socket(AF_INET, SOCK_DGRAM, 0)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = in_port_t(UInt16(RetroArchConfig.commandPort).bigEndian)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let data = Array(command.utf8)
+        _ = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+                sendto(fd, data, data.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+    }
+}

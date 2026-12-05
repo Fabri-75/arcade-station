@@ -3,8 +3,8 @@ import AppKit
 final class MainWindowController: NSWindowController, NSWindowDelegate {
     let libraryViewController: LibraryViewController
 
-    init(library: LibraryStore, controllers: ControllerMonitor) {
-        libraryViewController = LibraryViewController(library: library, controllers: controllers)
+    init(library: LibraryStore, controllers: ControllerMonitor, launcher: GameLauncher) {
+        libraryViewController = LibraryViewController(library: library, controllers: controllers, launcher: launcher)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 860),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)

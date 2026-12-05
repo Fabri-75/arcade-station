@@ -13,7 +13,7 @@ enum CIScreenshot {
 
     static func requestedPath() -> String? { argument("--ci-screenshot") }
 
-    static func run(library: LibraryStore, window: NSWindow?, outputPath: String) {
+    static func run(library: LibraryStore, launcher: GameLauncher, window: NSWindow?, outputPath: String) {
         window?.setContentSize(NSSize(width: 1440, height: 900))
         window?.center()
 
@@ -21,10 +21,10 @@ enum CIScreenshot {
             // Usa lo stesso codice di download dell'app, poi scansiona la cartella.
             FreeGames.download(into: URL(fileURLWithPath: dl, isDirectory: true), progress: { _, _ in }) { result in
                 print("CI download: scaricati=\(result.downloaded.count) presenti=\(result.alreadyPresent.count) falliti=\(result.failed) errore=\(result.lastError ?? "-")")
-                scanAndShoot(romDir: dl, library: library, window: window, outputPath: outputPath)
+                scanAndShoot(romDir: dl, library: library, launcher: launcher, window: window, outputPath: outputPath)
             }
         } else if let romDir = argument("--ci-romdir") {
-            scanAndShoot(romDir: romDir, library: library, window: window, outputPath: outputPath)
+            scanAndShoot(romDir: romDir, library: library, launcher: launcher, window: window, outputPath: outputPath)
         } else {
             library.loadPreviewCatalog()
             if let first = library.games.first { library.toggleFavorite(first) }
@@ -32,7 +32,7 @@ enum CIScreenshot {
         }
     }
 
-    private static func scanAndShoot(romDir: String, library: LibraryStore, window: NSWindow?, outputPath: String) {
+    private static func scanAndShoot(romDir: String, library: LibraryStore, launcher: GameLauncher, window: NSWindow?, outputPath: String) {
             do {
                 let catalog = try GameCatalog.loadBundled()
                 print("CI catalogo: fbneo=\(catalog.fbneo.count) mame=\(catalog.mame.count) c64=\(catalog.c64.count)")
@@ -47,8 +47,28 @@ enum CIScreenshot {
                 print(String(format: "CI scansione in %.2fs: pronti=%d incompleti=%d senzaBIOS=%d nonverificabili=%d nonriconosciuti=%d",
                              Date().timeIntervalSince(start), r.playable, r.incomplete, r.missingBios, r.unverified, r.unrecognized.count))
                 for g in library.games { print("CI gioco: \(g.setName ?? g.id) | \(g.title) | \(g.year ?? "-") | \(g.genre.rawValue) | \(g.emulator.rawValue) | \(g.status.rawValue)") }
-                selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                if let list = argument("--ci-play"), let shots = argument("--ci-play-dir") {
+                    let wanted = list.split(separator: ",").map(String.init)
+                    let games = wanted.compactMap { w in library.games.first { $0.setName == w || $0.title == w || ($0.romPath ?? "").hasSuffix("/" + w) } }
+                    print("CI gioco da avviare: \(games.map { $0.title })")
+                    playSequentially(games, launcher: launcher, shotsDir: shots) {
+                        selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                    }
+                } else {
+                    selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                }
             }
+    }
+
+    /// Avvia ogni gioco con il vero GameLauncher, per ~25 secondi, con screenshot finale di RetroArch.
+    private static func playSequentially(_ games: [Game], launcher: GameLauncher, shotsDir: String, done: @escaping () -> Void) {
+        guard let game = games.first else { done(); return }
+        let name = (game.setName ?? "c64-" + game.title).replacingOccurrences(of: " ", with: "_")
+        let args = ["--max-frames=1500", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
+        launcher.launch(game, extraArguments: args) { outcome in
+            print("CI partita: \(game.title) core=\(game.emulator.rawValue) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
+            playSequentially(Array(games.dropFirst()), launcher: launcher, shotsDir: shotsDir, done: done)
+        }
     }
 
     private static func selectAndShoot(library: LibraryStore, window: NSWindow?, outputPath: String, select: Int, cleanup: Bool) {

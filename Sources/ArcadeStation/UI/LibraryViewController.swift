@@ -16,6 +16,11 @@ final class LibraryViewController: NSViewController {
 
     private let library: LibraryStore
     private let controllers: ControllerMonitor
+    private let launcher: GameLauncher
+    private var launcherObserver: NSObjectProtocol?
+    private let playingOverlay = NSView()
+    private let playingLabel = Theme.label("", font: Theme.display(26), color: Theme.neonGreen)
+    private let playingHint = Theme.label("", font: Theme.body(15), color: Theme.textSecondary)
 
     private var section: Section = .all
     private var genre: Genre?
@@ -38,9 +43,10 @@ final class LibraryViewController: NSViewController {
     private var romManagerWindow: NSWindow?
     private var observer: NSObjectProtocol?
 
-    init(library: LibraryStore, controllers: ControllerMonitor) {
+    init(library: LibraryStore, controllers: ControllerMonitor, launcher: GameLauncher) {
         self.library = library
         self.controllers = controllers
+        self.launcher = launcher
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -51,6 +57,7 @@ final class LibraryViewController: NSViewController {
     deinit {
         if let o = observer { NotificationCenter.default.removeObserver(o) }
         if let o = progressObserver { NotificationCenter.default.removeObserver(o) }
+        if let o = launcherObserver { NotificationCenter.default.removeObserver(o) }
     }
 
     // MARK: Costruzione interfaccia
@@ -67,6 +74,7 @@ final class LibraryViewController: NSViewController {
         detailView.delegate = self
 
         for v in [header, sidebar, gridArea, detailView] { root.addSubview(v) }
+        buildPlayingOverlay(in: root)
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: root.topAnchor, constant: 28),
             header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
@@ -88,6 +96,49 @@ final class LibraryViewController: NSViewController {
             detailView.widthAnchor.constraint(equalToConstant: 340),
         ])
     }
+
+    /// Velo mostrato sopra la libreria mentre un gioco è in esecuzione.
+    private func buildPlayingOverlay(in root: NSView) {
+        playingOverlay.translatesAutoresizingMaskIntoConstraints = false
+        playingOverlay.wantsLayer = true
+        playingOverlay.layer?.backgroundColor = Theme.background.withAlphaComponent(0.92).cgColor
+        playingOverlay.isHidden = true
+        playingLabel.wantsLayer = true
+        Theme.applyGlow(to: playingLabel.layer, color: Theme.neonGreen, radius: 12)
+        playingLabel.alignment = .center
+        playingHint.alignment = .center
+        playingHint.maximumNumberOfLines = 0
+        let stop = NeonButton(title: "■ CHIUDI IL GIOCO", color: Theme.neonPink, fontSize: 14, target: self, action: #selector(stopGame))
+        let stack = NSStackView(views: [playingLabel, playingHint, stop])
+        stack.orientation = .vertical
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        playingOverlay.addSubview(stack)
+        root.addSubview(playingOverlay)
+        NSLayoutConstraint.activate([
+            playingOverlay.topAnchor.constraint(equalTo: root.topAnchor),
+            playingOverlay.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            playingOverlay.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            playingOverlay.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stack.centerXAnchor.constraint(equalTo: playingOverlay.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: playingOverlay.centerYAnchor),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 700),
+        ])
+    }
+
+    private func updatePlayingOverlay() {
+        if let g = launcher.running {
+            playingLabel.stringValue = "▶ IN GIOCO: \(g.title.uppercased())"
+            playingHint.stringValue = "Premi Esc per uscire dal gioco e tornare qui.\n"
+                + "Tastiera: frecce = movimento · X / Z = pulsanti · Invio = Start · Maiusc destro = Gettone\n"
+                + "P = pausa · F2 / F4 = salva / carica stato · F8 = screenshot · F1 = menu"
+            playingOverlay.isHidden = false
+        } else {
+            playingOverlay.isHidden = true
+        }
+    }
+
+    @objc private func stopGame() { launcher.stop() }
 
     private func buildHeader() -> NSView {
         let header = NSView()
@@ -240,6 +291,9 @@ final class LibraryViewController: NSViewController {
             let f = (note.userInfo?["fraction"] as? Double) ?? 0
             self.scanLabel.stringValue = self.library.isScanning ? "SCANSIONE ROM… \(Int(f * 100))%" : ""
             if !self.library.isScanning { self.updateChrome() }
+        }
+        launcherObserver = NotificationCenter.default.addObserver(forName: GameLauncher.stateChanged, object: launcher, queue: .main) {
+            [weak self] _ in self?.updatePlayingOverlay()
         }
         reload(keepSelection: false)
         // Aggiorna la libreria all'avvio (legge solo gli indici degli archivi: è veloce).
@@ -420,20 +474,36 @@ extension LibraryViewController: NSCollectionViewDataSource, NSCollectionViewDel
 
 extension LibraryViewController: GameDetailViewDelegate {
     func detailViewDidRequestPlay(_ game: Game) {
-        guard let window = view.window else { return }
+        guard let window = view.window, !launcher.isRunning else { return }
         guard game.status.isPlayable else {
             let alert = NSAlert()
             alert.messageText = "\(game.title) non può essere avviato"
-            alert.informativeText = "Stato: \(game.status.displayName). Controlla che i file ROM e BIOS siano completi."
+            alert.informativeText = "Stato: \(game.status.displayName). Apri ⚙ ROM per vedere quali file mancano."
+            alert.beginSheetModal(for: window, completionHandler: nil)
+            return
+        }
+        if game.isPreview {
+            let alert = NSAlert()
+            alert.messageText = "Gioco di anteprima"
+            alert.informativeText = "Questa è una voce fittizia per provare l'interfaccia: non c'è un gioco da avviare."
             alert.beginSheetModal(for: window, completionHandler: nil)
             return
         }
         library.recordPlayed(game)
-        let alert = NSAlert()
-        alert.messageText = "▶ \(game.title)"
-        alert.informativeText = "Il motore di emulazione (MAME) verrà collegato nella Fase 5. "
-            + "Il gioco è stato comunque registrato nei Recenti per verificare la cronologia."
-        alert.beginSheetModal(for: window, completionHandler: nil)
+        launcher.launch(game) { [weak self] outcome in
+            guard let self = self else { return }
+            // Ritorno alla libreria in primo piano.
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            self.library.addPlayTime(outcome.duration, to: outcome.game)
+            if let error = outcome.error {
+                let alert = NSAlert()
+                alert.alertStyle = .warning
+                alert.messageText = "\(outcome.game.title) non è partito correttamente"
+                alert.informativeText = error + "\n\nRegistro completo: menu Aiuto → Mostra registro emulatore."
+                alert.beginSheetModal(for: window, completionHandler: nil)
+            }
+        }
     }
 
     func detailViewDidToggleFavorite(_ game: Game) {

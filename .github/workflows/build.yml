@@ -22,24 +22,43 @@ jobs:
       - name: Catalogo giochi (FBNeo, MAME 2003-Plus, C64)
         run: scripts/fetch_catalog_sources.sh
 
+      - name: Cache emulatori
+        uses: actions/cache@v4
+        with:
+          path: build/Emulators
+          key: emulators-${{ hashFiles('scripts/fetch_emulators.sh') }}
+
+      - name: Emulatori (RetroArch + core FBNeo, MAME 2003-Plus, VICE)
+        run: scripts/fetch_emulators.sh
+
       - name: Compila .app (universale, target 10.15)
         run: scripts/build_app.sh
 
-      - name: Cartella ROM di prova con un file sconosciuto
-        run: mkdir -p build/freeroms && echo "non sono una rom" > build/freeroms/note-utente.bin
+      - name: Cartella ROM di prova (file sconosciuto + programma C64 creato al volo)
+        run: |
+          mkdir -p build/freeroms build/gameshots
+          echo "non sono una rom" > build/freeroms/note-utente.bin
+          python3 scripts/make_c64_test_prg.py build/freeroms/arcade-station-test.prg
 
       - name: Avvio di prova (interfaccia)
         run: scripts/ci_run_app.sh "$PWD/build/screenshot-ui.png"
 
       - name: Avvio di prova (download giochi gratuiti dall'app + scansione reale)
         run: |
-          scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-download "$PWD/build/freeroms"
+          scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-download "$PWD/build/freeroms" \
+            --ci-play "gridlee,robby,supertnk,arcade-station-test.prg" --ci-play-dir "$PWD/build/gameshots"
           echo "--- registro dell'app ---"; cat ~/Library/Logs/ArcadeStation/arcadestation.log
+          echo "--- registro emulatore (ultima partita) ---"; grep -E "ERROR|WARN|Content|Core\]|Screenshot" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -40 || true
+          echo "--- file in Documents? ---"; ls ~/Documents/RetroArch 2>/dev/null && echo "ATTENZIONE: RetroArch ha scritto in Documents" || echo "nessuno (ok)"
 
       - name: Screenshot nel log (per la revisione remota)
         run: |
-          for s in screenshot-ui screenshot; do
-            sips -s format jpeg -s formatOptions 80 -Z 1600 build/$s.png --out build/$s.jpg >/dev/null
+          ls -la build/gameshots || true
+          for f in build/gameshots/*.png; do [ -f "$f" ] && cp "$f" "build/game-$(basename "$f" .png).png"; done
+          for p in build/screenshot-ui.png build/screenshot.png build/game-*.png; do
+            [ -f "$p" ] || continue
+            s=$(basename "$p" .png)
+            sips -s format jpeg -s formatOptions 80 -Z 1600 "$p" --out build/$s.jpg >/dev/null
             echo "=====BEGIN $s====="
             base64 -b 76 -i build/$s.jpg
             echo "=====END $s====="
@@ -54,5 +73,7 @@ jobs:
         if: always()
         with:
           name: screenshot
-          path: build/screenshot*.png
+          path: |
+            build/screenshot*.png
+            build/game-*.png
           if-no-files-found: warn

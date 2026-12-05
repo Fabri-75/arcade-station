@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-0.4.0}"
+VERSION="${1:-0.5.0}"
 BUILD="${GITHUB_RUN_NUMBER:-1}"
 APP="build/ARCADE STATION.app"
 
@@ -17,6 +17,11 @@ rm -rf "build/ARCADE STATION.app" build/*.zip && mkdir -p "$APP/Contents/MacOS" 
 cp "$BIN" "$APP/Contents/MacOS/ArcadeStation"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/" || true
+if [ -d build/Emulators ]; then
+  cp -R build/Emulators "$APP/Contents/Resources/Emulators"
+else
+  echo "ATTENZIONE: build/Emulators assente (esegui scripts/fetch_emulators.sh)" >&2
+fi
 if [ -f Resources/catalog.bin ]; then
   cp Resources/catalog.bin "$APP/Contents/Resources/"
 else

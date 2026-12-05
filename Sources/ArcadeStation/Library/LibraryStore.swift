@@ -5,6 +5,7 @@ struct UserData: Codable {
     var favorites: Set<String> = []
     var recent: [String] = []            // id, il più recente per primo
     var playCount: [String: Int] = [:]
+    var playSeconds: [String: Double]? = [:]
     var romFolders: [String] = []
 }
 
@@ -143,6 +144,14 @@ final class LibraryStore {
         user.recent.insert(game.id, at: 0)
         if user.recent.count > LibraryStore.maxRecent { user.recent.removeLast(user.recent.count - LibraryStore.maxRecent) }
         user.playCount[game.id, default: 0] += 1
+        changed()
+    }
+
+    func addPlayTime(_ seconds: TimeInterval, to game: Game) {
+        guard seconds > 0 else { return }
+        var map = user.playSeconds ?? [:]
+        map[game.id, default: 0] += seconds
+        user.playSeconds = map
         changed()
     }
 
