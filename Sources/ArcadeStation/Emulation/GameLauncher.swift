@@ -45,7 +45,10 @@ final class GameLauncher {
             }
             let p = Process()
             p.executableURL = EmulatorInstaller.retroArchBinary
-            p.arguments = ["--verbose", "-L", core.path, "--config", RetroArchConfig.configFile.path] + extraArguments + [romPath]
+            let shaderDir = EmulatorInstaller.assetsDirectory.appendingPathComponent("shaders")
+            p.arguments = ["--verbose", "-L", core.path, "--config", RetroArchConfig.configFile.path]
+                + GameSettings.launchArguments(shaderDirectory: shaderDir)
+                + extraArguments + [romPath]
             FileManager.default.createFile(atPath: RetroArchConfig.lastLogFile.path, contents: nil)
             if let log = try? FileHandle(forWritingTo: RetroArchConfig.lastLogFile) {
                 p.standardOutput = log

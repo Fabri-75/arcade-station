@@ -55,6 +55,14 @@ jobs:
           grep -E "network_remote" ~/Library/Application\ Support/ArcadeStation/RetroArch/retroarch.cfg
           grep -iE "joypad|remote interface|autoconf" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -10 || true
           grep -E "Controller" ~/Library/Logs/ArcadeStation/arcadestation.log | tail -4 || true
+          echo "--- filtri video ---"
+          S=~/Library/Application\ Support/ArcadeStation/Emulators/assets/shaders/shaders_glsl
+          for f in scanlines/scanline.glslp crt/crt-easymode.glslp crt/crt-geom.glslp crt/crt-lottes-fast.glslp; do
+            [ -f "$S/$f" ] && echo "presente: $f" || { echo "ERRORE: manca lo shader $f"; exit 1; }
+          done
+          grep -E "\[Shaders\]" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -3 || true
+          echo "--- salvataggi ---"
+          find ~/Library/Application\ Support/ArcadeStation/Stati ~/Library/Application\ Support/ArcadeStation/Screenshot -type f | head -20
           echo "--- file in Documents? ---"
           if [ -e ~/Documents/RetroArch ]; then find ~/Documents/RetroArch | head; echo "ERRORE: RetroArch ha scritto in Documents"; exit 1; else echo "nessuno (ok)"; fi
 

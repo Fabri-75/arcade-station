@@ -5,14 +5,12 @@ enum ControllerSettings {
     /// Combinazioni per uscire dal gioco e tornare alla libreria (valori di input_quit_gamepad_combo).
     enum QuitCombo: Int, CaseIterable {
         case optionsShare = 4
-        case l1r1OptionsShare = 3
         case l3r3 = 2
         case holdOptions = 7
         case none = 0
         var title: String {
             switch self {
             case .optionsShare: return "OPTIONS + SHARE (tieni premuto 1 s)"
-            case .l1r1OptionsShare: return "L1 + R1 + OPTIONS + SHARE"
             case .l3r3: return "L3 + R3 (premi le due levette)"
             case .holdOptions: return "Tieni premuto OPTIONS (2 s)"
             case .none: return "Nessuna (solo tastiera: Esc)"

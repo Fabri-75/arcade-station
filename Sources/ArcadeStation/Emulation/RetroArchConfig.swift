@@ -31,7 +31,6 @@ enum RetroArchConfig {
             "video_vsync": "true",
             "video_smooth": "false",
             "video_font_enable": "true",
-            "video_shader_enable": "false",
             // Menu e interfaccia di RetroArch ridotti al minimo (l'interfaccia è ARCADE STATION)
             "menu_driver": "rgui",
             "menu_show_online_updater": "false",
@@ -44,7 +43,6 @@ enum RetroArchConfig {
             // Audio
             "audio_driver": "coreaudio",
             "audio_enable": "true",
-            "audio_volume": "0.000000",
             // Cartelle
             "savefile_directory": savesDirectory.path,
             "savestate_directory": statesDirectory.path,
@@ -83,7 +81,6 @@ enum RetroArchConfig {
             "content_runtime_log": "false",
             "sort_savefiles_enable": "true",
             "sort_savestates_enable": "true",
-            "savestate_thumbnail_enable": "false",
             // Tasti rapidi da tastiera
             "input_exit_emulator": "escape",
             "quit_press_twice": "false",
@@ -93,6 +90,9 @@ enum RetroArchConfig {
             "input_load_state": "f4",
             "input_screenshot": "f8",
             "input_menu_toggle": "f1",
+            "input_volume_up": "f12",
+            "input_volume_down": "f11",
+            "input_audio_mute": "f10",
             "input_toggle_fullscreen": "f",
             "input_hold_fast_forward": "nul",
             "input_toggle_fast_forward": "nul",
@@ -105,6 +105,7 @@ enum RetroArchConfig {
             "notification_show_autoconfig": "true",
         ]
         for (k, v) in ControllerSettings.retroArchEntries() { cfg[k] = v }
+        for (k, v) in GameSettings.retroArchEntries() { cfg[k] = v }
         for (k, v) in settings { cfg[k] = v }
         try serialize(cfg).write(to: configFile, atomically: true, encoding: .utf8)
 

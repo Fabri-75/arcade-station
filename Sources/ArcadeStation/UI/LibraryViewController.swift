@@ -109,7 +109,22 @@ final class LibraryViewController: NSViewController {
         playingHint.alignment = .center
         playingHint.maximumNumberOfLines = 0
         let stop = NeonButton(title: "■ CHIUDI IL GIOCO", color: Theme.neonPink, fontSize: 14, target: self, action: #selector(stopGame))
-        let stack = NSStackView(views: [playingLabel, playingHint, stop])
+        func small(_ t: String, _ c: NSColor, _ a: Selector) -> NeonButton {
+            let b = NeonButton(title: t, color: c, fontSize: 12, target: self, action: a)
+            b.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            b.widthAnchor.constraint(equalToConstant: 150).isActive = true
+            return b
+        }
+        let controls = NSStackView(views: [
+            small("⏸ PAUSA", Theme.neonYellow, #selector(pauseGame)),
+            small("💾 SALVA STATO", Theme.neonGreen, #selector(saveState)),
+            small("↺ CARICA STATO", Theme.neonCyan, #selector(loadState)),
+            small("📷 SCREENSHOT", Theme.neonCyan, #selector(takeScreenshot)),
+        ])
+        controls.spacing = 10
+        stop.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        stop.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        let stack = NSStackView(views: [playingLabel, playingHint, controls, stop])
         stack.orientation = .vertical
         stack.spacing = 16
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -131,7 +146,8 @@ final class LibraryViewController: NSViewController {
             playingLabel.stringValue = "▶ IN GIOCO: \(g.title.uppercased())"
             playingHint.stringValue = "Premi Esc per uscire dal gioco e tornare qui.\n"
                 + "Tastiera: frecce = movimento · X / Z = pulsanti · Invio = Start · Maiusc destro = Gettone\n"
-                + "P = pausa · F2 / F4 = salva / carica stato · F8 = screenshot · F1 = menu"
+                + "P = pausa · F2 / F4 = salva / carica stato · F8 = screenshot · F1 = menu\n"
+                + "Controller: OPTIONS + SHARE (1 s) = esci · SHARE + R1 / L1 = salva / carica · SHARE + ▢ = screenshot · SHARE + △ = pausa"
             playingOverlay.isHidden = false
         } else {
             playingOverlay.isHidden = true
@@ -139,6 +155,10 @@ final class LibraryViewController: NSViewController {
     }
 
     @objc private func stopGame() { launcher.stop() }
+    @objc private func pauseGame() { RetroArchCommand.send("PAUSE_TOGGLE") }
+    @objc private func saveState() { RetroArchCommand.send("SAVE_STATE") }
+    @objc private func loadState() { RetroArchCommand.send("LOAD_STATE") }
+    @objc private func takeScreenshot() { RetroArchCommand.send("SCREENSHOT") }
 
     private func buildHeader() -> NSView {
         let header = NSView()
@@ -473,7 +493,16 @@ extension LibraryViewController: NSCollectionViewDataSource, NSCollectionViewDel
 // MARK: - Scheda gioco
 
 extension LibraryViewController: GameDetailViewDelegate {
-    func detailViewDidRequestPlay(_ game: Game) {
+    func detailViewDidRequestPlay(_ game: Game) { play(game, entrySlot: nil) }
+
+    func detailViewDidRequestSaves(_ game: Game) {
+        (NSApp.delegate as? AppDelegate)?.openSaveBrowser(for: game) { [weak self] g, slot in
+            self?.play(g, entrySlot: slot)
+        }
+    }
+
+    /// Avvia un gioco; con `entrySlot` riparte dallo stato salvato in quello slot.
+    func play(_ game: Game, entrySlot: Int?) {
         guard let window = view.window, !launcher.isRunning else { return }
         guard game.status.isPlayable else {
             let alert = NSAlert()
@@ -490,7 +519,9 @@ extension LibraryViewController: GameDetailViewDelegate {
             return
         }
         library.recordPlayed(game)
-        launcher.launch(game) { [weak self] outcome in
+        let extra = entrySlot.map { ["--entryslot", "\($0)"] } ?? []
+        if let slot = entrySlot { AppLog.write("Riprendi \(game.title) dallo slot \(slot)") }
+        launcher.launch(game, extraArguments: extra) { [weak self] outcome in
             guard let self = self else { return }
             // Ritorno alla libreria in primo piano.
             NSApp.activate(ignoringOtherApps: true)

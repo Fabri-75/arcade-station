@@ -4,6 +4,7 @@ protocol GameDetailViewDelegate: AnyObject {
     func detailViewDidRequestPlay(_ game: Game)
     func detailViewDidToggleFavorite(_ game: Game)
     func detailViewDidRequestControls(_ game: Game)
+    func detailViewDidRequestSaves(_ game: Game)
 }
 
 /// Scheda laterale del gioco selezionato: copertina, dati, descrizione, GIOCA.
@@ -20,13 +21,15 @@ final class GameDetailView: NSView {
     private let summaryLabel = Theme.label("", font: Theme.body(13), color: Theme.textPrimary)
     private lazy var playButton = NeonButton(title: "▶ GIOCA", color: Theme.neonGreen, fontSize: 20,
                                              target: self, action: #selector(play))
-    private lazy var controlsButton = NeonButton(title: "🎮 TASTI", color: Theme.neonCyan, fontSize: 12,
+    private lazy var controlsButton = NeonButton(title: "🎮 TASTI", color: Theme.neonCyan, fontSize: 11,
                                                  target: self, action: #selector(controls))
-    private lazy var favoriteButton = NeonButton(title: "☆ PREFERITO", color: Theme.neonYellow, fontSize: 12,
+    private lazy var savesButton = NeonButton(title: "💾 SALVATI", color: Theme.neonGreen, fontSize: 11,
+                                              target: self, action: #selector(saves))
+    private lazy var favoriteButton = NeonButton(title: "☆ PREFERITO", color: Theme.neonYellow, fontSize: 11,
                                                  target: self, action: #selector(toggleFavorite))
 
     private lazy var secondaryRow: NSStackView = {
-        let row = NSStackView(views: [favoriteButton, controlsButton])
+        let row = NSStackView(views: [favoriteButton, controlsButton, savesButton])
         row.orientation = .horizontal
         row.distribution = .fillEqually
         row.spacing = 8
@@ -74,6 +77,7 @@ final class GameDetailView: NSView {
             secondaryRow.widthAnchor.constraint(equalTo: content.widthAnchor),
             favoriteButton.heightAnchor.constraint(equalToConstant: 30),
             controlsButton.heightAnchor.constraint(equalToConstant: 30),
+            savesButton.heightAnchor.constraint(equalToConstant: 30),
         ])
         show(nil, favorite: false)
     }
@@ -110,9 +114,11 @@ final class GameDetailView: NSView {
         favoriteButton.setNeonTitle(favorite ? "★ PREFERITO" : "☆ PREFERITI")
         favoriteButton.isActive = favorite
         playButton.isEnabled = game.status.isPlayable
+        savesButton.isEnabled = !game.isPreview
     }
 
     @objc private func play() { if let g = game { delegate?.detailViewDidRequestPlay(g) } }
+    @objc private func saves() { if let g = game { delegate?.detailViewDidRequestSaves(g) } }
     @objc private func controls() { if let g = game { delegate?.detailViewDidRequestControls(g) } }
     @objc private func toggleFavorite() { if let g = game { delegate?.detailViewDidToggleFavorite(g) } }
 }

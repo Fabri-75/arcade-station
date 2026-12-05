@@ -56,9 +56,27 @@ enum CIScreenshot {
                         guard let g = games.first else {
                             selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false); return
                         }
+                        GameSettings.videoFilter = .none
                         launcher.launch(g) { outcome in
                             print("CI chiusura: \(g.title) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
-                            selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                            // Fase 8: stato e screenshot salvati durante la partita, poi ripresa dallo stato.
+                            let states = SaveData.states(for: g)
+                            let shots = SaveData.screenshots(for: g)
+                            print("CI salvataggi: stati=\(states.map { $0.slot }) miniatura=\(states.first?.thumbnail != nil) screenshot=\(shots.count)")
+                            guard let slot = states.first?.slot else {
+                                selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false); return
+                            }
+                            launcher.launch(g, extraArguments: ["--entryslot", "\(slot)", "--max-frames=300"]) { o in
+                                let log = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
+                                let line = log.split(separator: "\n").first { $0.contains("[State]") && $0.localizedCaseInsensitiveContains("entry") }
+                                print("CI ripresa: slot=\(slot) codice=\(o.exitCode) log=\(line.map(String.init) ?? "nessuna riga [State] entry")")
+                                selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
+                            }
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                            print("CI comandi: SAVE_STATE e SCREENSHOT")
+                            RetroArchCommand.send("SAVE_STATE")
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { RetroArchCommand.send("SCREENSHOT") }
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
                             print("CI chiusura: il velo 'in gioco' è \(launcher.isRunning ? "attivo" : "NON attivo"), invio chiusura")
@@ -76,6 +94,10 @@ enum CIScreenshot {
         guard let game = games.first else { done(); return }
         let name = (game.setName ?? "c64-" + game.title).replacingOccurrences(of: " ", with: "_")
         let args = ["--max-frames=1500", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
+        // Fase 8: ogni gioco di prova con un filtro video diverso.
+        let filters: [String: GameSettings.VideoFilter] = ["gridlee": .scanlines, "robby": .crtEasymode, "supertnk": .crtGeom]
+        GameSettings.videoFilter = filters[game.setName ?? ""] ?? (game.platform == .c64 ? .crtLottes : .none)
+        print("CI filtro: \(game.title) → \(GameSettings.videoFilter.rawValue)")
         // Prova del ponte controller: per il C64 si "preme" il fuoco del giocatore 1 dal 12° secondo.
         var padTimer: Timer?
         if game.platform == .c64 {
@@ -89,6 +111,9 @@ enum CIScreenshot {
         launcher.launch(game, extraArguments: args) { outcome in
             padTimer?.invalidate()
             print("CI partita: \(game.title) core=\(game.emulator.rawValue) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
+            let log = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
+            let shaderLines = log.split(separator: "\n").filter { $0.contains("[Shaders]") || $0.contains("[GLSL]") && $0.contains("rror") }
+            print("CI shader: \(game.title): " + (shaderLines.prefix(3).joined(separator: " | ")))
             playSequentially(Array(games.dropFirst()), launcher: launcher, shotsDir: shotsDir, done: done)
         }
     }

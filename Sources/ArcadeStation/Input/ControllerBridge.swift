@@ -25,6 +25,48 @@ final class ControllerBridge {
     private var firstInputLogged = false
     private var observer: NSObjectProtocol?
     private var mapping = ButtonMapping.standard
+    private var shortcutStates: [Int: ShortcutState] = [:]
+
+    /// SHARE come tasto modificatore: tenuto premuto, gli altri tasti diventano scorciatoie;
+    /// premuto da solo vale come prima (gettone), inviato al rilascio.
+    struct ShortcutState {
+        var shareHeld = false
+        var used = false
+        var previous: UInt16 = 0
+        var tapUntil: Date?
+    }
+
+    static let shortcuts: [(PadButton, String, String)] = [
+        (.r1, "SAVE_STATE", "salva lo stato"),
+        (.l1, "LOAD_STATE", "carica l'ultimo stato"),
+        (.square, "SCREENSHOT", "screenshot"),
+        (.triangle, "PAUSE_TOGGLE", "pausa"),
+        (.up, "VOLUME_UP", "volume +"),
+        (.down, "VOLUME_DOWN", "volume −"),
+        (.cross, "MUTE", "audio sì/no"),
+    ]
+
+    static func applyShortcuts(physical: UInt16, state st: inout ShortcutState, now: Date) -> (forward: UInt16, commands: [String]) {
+        var forward = physical
+        var commands: [String] = []
+        if physical & PadButton.share.bit != 0 {
+            if !st.shareHeld { st.shareHeld = true; st.used = false }
+            let pressed = physical & ~st.previous
+            for (b, cmd, _) in shortcuts where pressed & b.bit != 0 {
+                commands.append(cmd); st.used = true
+            }
+            if physical & PadButton.options.bit != 0 { st.used = true }  // combinazione di uscita
+            forward = 0
+        } else if st.shareHeld {
+            st.shareHeld = false
+            if !st.used { st.tapUntil = now.addingTimeInterval(0.12) }
+        }
+        if let t = st.tapUntil {
+            if now < t { forward |= PadButton.share.bit } else { st.tapUntil = nil }
+        }
+        st.previous = physical
+        return (forward, commands)
+    }
 
     init(launcher: GameLauncher) {
         self.launcher = launcher
@@ -38,7 +80,7 @@ final class ControllerBridge {
 
     private func launcherChanged() {
         if launcher.isRunning, timer == nil {
-            lastState = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            lastState = [:]; shortcutStates = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
             let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
             mapping = resolved.mapping
@@ -97,7 +139,19 @@ final class ControllerBridge {
         for (user, c) in pads.enumerated() {
             guard let gp = c.extendedGamepad else { continue }
             let phys = ControllerBridge.physical(of: gp)
-            let now = mapping.retroState(physical: phys)
+            var forward = phys
+            if GameSettings.padShortcuts {
+                var st = shortcutStates[user] ?? ShortcutState()
+                let r = ControllerBridge.applyShortcuts(physical: phys, state: &st, now: Date())
+                shortcutStates[user] = st
+                forward = r.forward
+                for c in r.commands {
+                    AppLog.write("Controller: scorciatoia → \(c)")
+                    RetroArchCommand.send(c)
+                    if c.hasPrefix("VOLUME") { RetroArchCommand.send(c) }
+                }
+            }
+            let now = mapping.retroState(physical: forward)
             let before = lastState[user] ?? 0
             if now != before {
                 if !firstInputLogged && now != 0 {
@@ -143,7 +197,6 @@ final class ControllerBridge {
     static func quitComboHoldTime(physical: UInt16, combo: ControllerSettings.QuitCombo) -> Double? {
         switch combo {
         case .optionsShare: return has(physical, [.options, .share]) ? 1.0 : nil
-        case .l1r1OptionsShare: return has(physical, [.l1, .r1, .options, .share]) ? 0.3 : nil
         case .l3r3: return has(physical, [.l3, .r3]) ? 0.5 : nil
         case .holdOptions: return physical == PadButton.options.bit ? 2.0 : nil
         case .none: return nil

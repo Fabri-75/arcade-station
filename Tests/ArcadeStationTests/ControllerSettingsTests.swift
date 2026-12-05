@@ -30,6 +30,26 @@ final class ControllerSettingsTests: XCTestCase {
         XCTAssertEqual(ControllerBridge.quitComboHoldTime(physical: bits([.l3, .r3]), combo: .l3r3), 0.5)
     }
 
+    func testShareShortcutsAndCoinTap() {
+        var st = ControllerBridge.ShortcutState()
+        let t0 = Date()
+        // SHARE + R1 → salva stato, nulla inoltrato al gioco
+        var r = ControllerBridge.applyShortcuts(physical: PadButton.share.bit, state: &st, now: t0)
+        XCTAssertEqual(r.forward, 0)
+        r = ControllerBridge.applyShortcuts(physical: PadButton.share.bit | PadButton.r1.bit, state: &st, now: t0)
+        XCTAssertEqual(r.commands, ["SAVE_STATE"])
+        r = ControllerBridge.applyShortcuts(physical: PadButton.share.bit | PadButton.r1.bit, state: &st, now: t0)
+        XCTAssertEqual(r.commands, [])          // solo sul fronte di pressione
+        r = ControllerBridge.applyShortcuts(physical: 0, state: &st, now: t0)
+        XCTAssertEqual(r.forward, 0)            // usato come scorciatoia: niente gettone
+        // SHARE da solo → gettone al rilascio, per un attimo
+        _ = ControllerBridge.applyShortcuts(physical: PadButton.share.bit, state: &st, now: t0)
+        r = ControllerBridge.applyShortcuts(physical: 0, state: &st, now: t0)
+        XCTAssertEqual(r.forward, PadButton.share.bit)
+        r = ControllerBridge.applyShortcuts(physical: PadButton.cross.bit, state: &st, now: t0.addingTimeInterval(0.5))
+        XCTAssertEqual(r.forward, PadButton.cross.bit)
+    }
+
     func testStandardMapping() {
         let m = ButtonMapping.standard
         let s = m.retroState(physical: PadButton.cross.bit | PadButton.share.bit | PadButton.left.bit)
@@ -60,5 +80,44 @@ final class ControllerSettingsTests: XCTestCase {
         XCTAssertEqual(store.resolve(for: game).mapping.retroState(physical: PadButton.cross.bit), 1 << 3)
         store.remove(.game(id: game.id, title: game.title))
         XCTAssertEqual(ControllerProfiles(file: url).resolve(for: game).scope, .emulator(.fbneo))
+    }
+}
+
+final class GameSettingsTests: XCTestCase {
+    func testVolumeDecibels() {
+        XCTAssertEqual(GameSettings.decibels(forPercent: 100), 0, accuracy: 0.001)
+        XCTAssertEqual(GameSettings.decibels(forPercent: 50), -6.02, accuracy: 0.01)
+        let muted = GameSettings.retroArchEntries(volume: 0, filter: .none, integer: false)
+        XCTAssertEqual(muted["audio_mute_enable"], "true")
+        XCTAssertEqual(muted["video_shader_enable"], "false")
+    }
+
+    func testShaderArguments() {
+        let dir = URL(fileURLWithPath: "/x/shaders")
+        XCTAssertEqual(GameSettings.launchArguments(shaderDirectory: dir, filter: .none), ["--set-shader", ""])
+        XCTAssertEqual(GameSettings.launchArguments(shaderDirectory: dir, filter: .crtGeom),
+                       ["--set-shader", "/x/shaders/shaders_glsl/crt/crt-geom.glslp"])
+        XCTAssertEqual(GameSettings.retroArchEntries(volume: 100, filter: .scanlines, integer: true)["video_shader_enable"], "true")
+    }
+
+    func testStateSlotsAndScreenshots() throws {
+        XCTAssertEqual(SaveData.slot(fileName: "sf2.state", base: "sf2"), 0)
+        XCTAssertEqual(SaveData.slot(fileName: "sf2.state12", base: "sf2"), 12)
+        XCTAssertNil(SaveData.slot(fileName: "sf2.state.png", base: "sf2"))
+        XCTAssertNil(SaveData.slot(fileName: "sf2.state.auto", base: "sf2"))
+        XCTAssertNil(SaveData.slot(fileName: "sf2ce.state", base: "sf2"))
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("savedata-\(UUID())")
+        let core = root.appendingPathComponent("FinalBurn Neo")
+        try FileManager.default.createDirectory(at: core, withIntermediateDirectories: true)
+        for n in ["sf2.state", "sf2.state1", "sf2.state1.png", "sf2ce.state", "sf2-251205-101010.png", "other-1.png"] {
+            try Data([1]).write(to: core.appendingPathComponent(n))
+        }
+        let game = Game(id: "arcade:sf2", title: "SF2", year: nil, manufacturer: nil, genre: .fighting, summary: "",
+                        emulator: .fbneo, status: .ok, romPath: "/roms/sf2.zip", coverPath: nil)
+        let states = SaveData.states(for: game, in: root)
+        XCTAssertEqual(Set(states.map { $0.slot }), [0, 1])
+        XCTAssertNotNil(states.first { $0.slot == 1 }?.thumbnail)
+        XCTAssertEqual(SaveData.screenshots(for: game, in: root).count, 1)
     }
 }

@@ -11,6 +11,8 @@ enum MainMenuBuilder {
         appMenu.addItem(withTitle: "Informazioni su ARCADE STATION",
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Impostazioni di gioco…", action: #selector(AppDelegate.openGameSettings(_:)), keyEquivalent: ",")
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Nascondi ARCADE STATION", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Esci da ARCADE STATION", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")

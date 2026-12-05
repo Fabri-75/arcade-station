@@ -51,6 +51,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc func showLog(_ sender: Any?) { AppLog.reveal() }
     private var controllerConfig: ControllerConfigWindowController?
+    private var gameSettings: GameSettingsWindowController?
+    private var saveBrowser: SaveBrowserWindowController?
+
+    @objc func openGameSettings(_ sender: Any?) {
+        if gameSettings == nil { gameSettings = GameSettingsWindowController() }
+        gameSettings?.show()
+    }
+
+    func openSaveBrowser(for game: Game, onResume: @escaping (Game, Int) -> Void) {
+        if saveBrowser == nil { saveBrowser = SaveBrowserWindowController() }
+        saveBrowser?.show(for: game, onResume: onResume)
+    }
 
     @objc func openControllerConfig(_ sender: Any?) {
         openControllerConfig(for: mainWindowController?.libraryViewController.selectedGame)
