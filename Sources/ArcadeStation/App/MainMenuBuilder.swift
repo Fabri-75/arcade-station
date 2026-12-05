@@ -47,6 +47,27 @@ enum MainMenuBuilder {
         viewItem.submenu = viewMenu
         main.addItem(viewItem)
 
+        // Controller
+        let padItem = NSMenuItem()
+        let padMenu = NSMenu(title: "Controller")
+        padMenu.addItem(withTitle: "Uscita dal gioco con il controller:", action: nil, keyEquivalent: "")
+        for combo in ControllerSettings.QuitCombo.allCases {
+            let it = NSMenuItem(title: "   " + combo.title, action: #selector(AppDelegate.chooseQuitCombo(_:)), keyEquivalent: "")
+            it.tag = combo.rawValue
+            padMenu.addItem(it)
+        }
+        padMenu.addItem(.separator())
+        padMenu.addItem(withTitle: "Driver del controller:", action: nil, keyEquivalent: "")
+        for drv in ControllerSettings.Driver.allCases {
+            let it = NSMenuItem(title: "   " + drv.title, action: #selector(AppDelegate.chooseControllerDriver(_:)), keyEquivalent: "")
+            it.representedObject = drv.rawValue
+            padMenu.addItem(it)
+        }
+        padMenu.addItem(.separator())
+        padMenu.addItem(withTitle: "Come usare il DualShock 4…", action: #selector(AppDelegate.showControllerHelp(_:)), keyEquivalent: "")
+        padItem.submenu = padMenu
+        main.addItem(padItem)
+
         // Sviluppo (solo fase di test interfaccia)
         let devItem = NSMenuItem()
         let devMenu = NSMenu(title: "Sviluppo")

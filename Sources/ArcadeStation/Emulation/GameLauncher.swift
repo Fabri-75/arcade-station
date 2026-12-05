@@ -60,6 +60,7 @@ final class GameLauncher {
                     self.finish(game, code: proc.terminationStatus, error: err, completion: completion)
                 }
             }
+            AppLog.write("Controller collegati (GameController): \(GameLauncher.connectedControllers())")
             AppLog.write("Avvio \(game.title) [\(game.setName ?? game.id)] con \(core.lastPathComponent)")
             do {
                 self.startDate = Date()
@@ -85,6 +86,7 @@ final class GameLauncher {
 
     private func finish(_ game: Game, code: Int32, error: String?, completion: (Outcome) -> Void) {
         let duration = Date().timeIntervalSince(startDate)
+        logControllerLines()
         AppLog.write("Fine \(game.title): codice \(code), \(Int(duration)) s\(error != nil ? ", errore" : "")")
         running = nil
         process = nil
@@ -92,7 +94,23 @@ final class GameLauncher {
         completion(Outcome(game: game, exitCode: code, duration: duration, error: error))
     }
 
+    static func connectedControllers() -> String {
+        let names = GCController.controllers().map { c -> String in
+            "\(c.vendorName ?? "?")\(c.extendedGamepad != nil ? " (extended)" : "")"
+        }
+        return names.isEmpty ? "nessuno" : names.joined(separator: ", ")
+    }
+
     private func notify() { NotificationCenter.default.post(name: GameLauncher.stateChanged, object: self) }
+
+    /// Copia nel registro di ARCADE STATION le righe di RetroArch sui controller (per la diagnosi).
+    private func logControllerLines() {
+        guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return }
+        let keys = ["[Autoconf]", "[MFI]", "[HID]", "joypad", "Joypad", "Controller", "controller"]
+        let lines = text.split(separator: "\n").filter { l in keys.contains { l.contains($0) } }
+        AppLog.write("Controller visti da RetroArch (driver \(ControllerSettings.driver.rawValue)): " +
+                     (lines.isEmpty ? "nessuno" : lines.suffix(12).joined(separator: " | ")))
+    }
 
     private func logTail(lines: Int = 12) -> String {
         guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return "" }

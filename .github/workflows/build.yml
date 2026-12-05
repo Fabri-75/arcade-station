@@ -50,6 +50,11 @@ jobs:
           echo "--- registro dell'app ---"; cat ~/Library/Logs/ArcadeStation/arcadestation.log
           grep -E "Chiusura gioco" ~/Library/Logs/ArcadeStation/arcadestation.log || true
           echo "--- registro emulatore (ultima partita) ---"; grep -E "ERROR|WARN|Content|Core\]|Screenshot" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -40 || true
+          echo "--- controller ---"
+          grep -E "input_joypad_driver|input_quit_gamepad_combo" ~/Library/Application\ Support/ArcadeStation/RetroArch/retroarch.cfg
+          grep -q 'input_joypad_driver = "mfi"' ~/Library/Application\ Support/ArcadeStation/RetroArch/retroarch.cfg || { echo "ERRORE: driver controller non mfi"; exit 1; }
+          grep -iE "joypad|mfi|autoconf" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -10 || true
+          grep -E "Controller" ~/Library/Logs/ArcadeStation/arcadestation.log | tail -4 || true
           echo "--- file in Documents? ---"
           if [ -e ~/Documents/RetroArch ]; then find ~/Documents/RetroArch | head; echo "ERRORE: RetroArch ha scritto in Documents"; exit 1; else echo "nessuno (ok)"; fi
 

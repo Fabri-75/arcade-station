@@ -96,9 +96,6 @@ enum RetroArchConfig {
             "input_toggle_fullscreen": "f",
             "input_hold_fast_forward": "nul",
             "input_toggle_fast_forward": "nul",
-            // Controller
-            "input_joypad_driver": "hid",
-            "input_autodetect_enable": "true",
             // Comandi di rete locali (solo localhost) per il controllo da ARCADE STATION
             "network_cmd_enable": "true",
             "network_cmd_port": "\(commandPort)",
@@ -107,6 +104,7 @@ enum RetroArchConfig {
             "notification_show_remap_load": "false",
             "notification_show_autoconfig": "true",
         ]
+        for (k, v) in ControllerSettings.retroArchEntries() { cfg[k] = v }
         for (k, v) in settings { cfg[k] = v }
         try serialize(cfg).write(to: configFile, atomically: true, encoding: .utf8)
 
