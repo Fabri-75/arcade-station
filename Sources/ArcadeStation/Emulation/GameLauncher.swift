@@ -10,6 +10,7 @@ final class GameLauncher {
         let exitCode: Int32
         let duration: TimeInterval
         let error: String?       // messaggio per l'utente se l'avvio è fallito
+        var notice: String? = nil // avviso non bloccante (es. salvataggi non supportati)
     }
 
     private(set) var running: Game?
@@ -91,11 +92,30 @@ final class GameLauncher {
     private func finish(_ game: Game, code: Int32, error: String?, completion: (Outcome) -> Void) {
         let duration = Date().timeIntervalSince(startDate)
         logControllerLines()
+        let notice = saveStateReport(game)
         AppLog.write("Fine \(game.title): codice \(code), \(Int(duration)) s\(error != nil ? ", errore" : "")")
         running = nil
         process = nil
         notify()
-        completion(Outcome(game: game, exitCode: code, duration: duration, error: error))
+        completion(Outcome(game: game, exitCode: code, duration: duration, error: error, notice: notice))
+    }
+
+    /// Esito dei salvataggi di stato nella partita (dal registro di RetroArch) e avviso se il core li rifiuta.
+    private func saveStateReport(_ game: Game) -> String? {
+        guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return nil }
+        let keys = ["[State]", "save state", "Saved state", "Failed to save", "Failed to load", "Loaded state", "savestate"]
+        let lines = text.split(separator: "\n").filter { l in keys.contains { l.localizedCaseInsensitiveContains($0) } }
+        let fresh = SaveData.states(for: game).filter { $0.date >= startDate }
+        AppLog.write("Salvataggi di stato in questa partita: \(fresh.count) nuovi" +
+                     (lines.isEmpty ? " · nessuna riga [State] nel registro di RetroArch" : " · " + lines.suffix(8).joined(separator: " | ")))
+        if text.contains("does not support save states") {
+            return "\(game.emulator.displayName) non supporta i salvataggi di stato per \(game.title). "
+                + "Puoi comunque giocare normalmente; per salvare a metà partita serve un gioco o un emulatore che li supporti."
+        }
+        if text.contains("Failed to save state") {
+            return "RetroArch non è riuscito a salvare lo stato di \(game.title). Dettagli in Aiuto → Mostra registro."
+        }
+        return nil
     }
 
     static func connectedControllers() -> String {

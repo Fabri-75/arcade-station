@@ -99,6 +99,7 @@ enum CIScreenshot {
         let name = (game.setName ?? "c64-" + game.title).replacingOccurrences(of: " ", with: "_")
         let args = ["--max-frames=1500", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
         GameSettings.videoFilter = .none
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { RetroArchCommand.send("SAVE_STATE") }
         // Prova del ponte controller: per il C64 si "preme" il fuoco del giocatore 1 dal 12° secondo.
         var padTimer: Timer?
         if game.platform == .c64 {

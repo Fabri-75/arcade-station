@@ -533,6 +533,11 @@ extension LibraryViewController: GameDetailViewDelegate {
                 alert.messageText = "\(outcome.game.title) non è partito correttamente"
                 alert.informativeText = error + "\n\nRegistro completo: menu Aiuto → Mostra registro emulatore."
                 alert.beginSheetModal(for: window, completionHandler: nil)
+            } else if let notice = outcome.notice {
+                let alert = NSAlert()
+                alert.messageText = "Salvataggio di stato non riuscito"
+                alert.informativeText = notice
+                alert.beginSheetModal(for: window, completionHandler: nil)
             }
         }
     }
