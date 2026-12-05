@@ -76,7 +76,18 @@ enum CIScreenshot {
         guard let game = games.first else { done(); return }
         let name = (game.setName ?? "c64-" + game.title).replacingOccurrences(of: " ", with: "_")
         let args = ["--max-frames=1500", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
+        // Prova del ponte controller: per il C64 si "preme" il fuoco del giocatore 1 dal 12° secondo.
+        var padTimer: Timer?
+        if game.platform == .c64 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                print("CI controller: invio FUOCO (RetroPad B) al gamepad di rete")
+                padTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in
+                    ControllerBridge.send(user: 0, id: ControllerBridge.Pad.b.rawValue, pressed: true)
+                }
+            }
+        }
         launcher.launch(game, extraArguments: args) { outcome in
+            padTimer?.invalidate()
             print("CI partita: \(game.title) core=\(game.emulator.rawValue) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
             playSequentially(Array(games.dropFirst()), launcher: launcher, shotsDir: shotsDir, done: done)
         }

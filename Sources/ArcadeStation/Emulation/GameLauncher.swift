@@ -107,9 +107,9 @@ final class GameLauncher {
     /// Copia nel registro di ARCADE STATION le righe di RetroArch sui controller (per la diagnosi).
     private func logControllerLines() {
         guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return }
-        let keys = ["[Autoconf]", "[MFI]", "[HID]", "joypad", "Joypad", "Controller", "controller"]
+        let keys = ["[Autoconf]", "[HID]", "joypad", "Joypad", "remote interface", "Controller", "controller"]
         let lines = text.split(separator: "\n").filter { l in keys.contains { l.contains($0) } }
-        AppLog.write("Controller visti da RetroArch (driver \(ControllerSettings.driver.rawValue)): " +
+        AppLog.write("Controller visti da RetroArch (driver hid): " +
                      (lines.isEmpty ? "nessuno" : lines.suffix(12).joined(separator: " | ")))
     }
 

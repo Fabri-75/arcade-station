@@ -57,13 +57,6 @@ enum MainMenuBuilder {
             padMenu.addItem(it)
         }
         padMenu.addItem(.separator())
-        padMenu.addItem(withTitle: "Driver del controller:", action: nil, keyEquivalent: "")
-        for drv in ControllerSettings.Driver.allCases {
-            let it = NSMenuItem(title: "   " + drv.title, action: #selector(AppDelegate.chooseControllerDriver(_:)), keyEquivalent: "")
-            it.representedObject = drv.rawValue
-            padMenu.addItem(it)
-        }
-        padMenu.addItem(.separator())
         padMenu.addItem(withTitle: "Come usare il DualShock 4…", action: #selector(AppDelegate.showControllerHelp(_:)), keyEquivalent: "")
         padItem.submenu = padMenu
         main.addItem(padItem)

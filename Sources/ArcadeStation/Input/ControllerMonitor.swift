@@ -3,7 +3,7 @@ import GameController
 
 /// Rileva collegamento/scollegamento dei controller (USB o Bluetooth).
 /// Stato per l'interfaccia, via GameController.framework (macOS 10.15+: DualShock 4 USB e Bluetooth).
-/// Durante il gioco il pad è letto da RetroArch con lo stesso framework (driver "mfi").
+/// Durante il gioco il pad è letto con lo stesso framework e inoltrato a RetroArch (vedi ControllerBridge).
 final class ControllerMonitor {
     static let didChange = Notification.Name("ControllerMonitorDidChange")
 

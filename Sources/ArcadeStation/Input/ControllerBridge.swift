@@ -1,0 +1,177 @@
+import Foundation
+import GameController
+
+/// Ponte tra il DualShock 4 e RetroArch.
+///
+/// La versione di RetroArch che gira su Catalina (x86_64, 10.13+) non contiene il driver GameController
+/// ("mfi"): ha solo il driver HID, che su alcuni Mac non vede il pad. ARCADE STATION legge quindi il
+/// controller con GameController.framework (DualShock 4 via USB e Bluetooth da macOS 10.15) e invia lo
+/// stato dei pulsanti al "gamepad di rete" di RetroArch (UDP 127.0.0.1:55400 + giocatore).
+/// Gestisce anche la combinazione per uscire dal gioco.
+final class ControllerBridge {
+    static let basePort: UInt16 = 55400
+
+    /// Identificativi RetroPad (libretro.h, RETRO_DEVICE_ID_JOYPAD_*).
+    enum Pad: Int {
+        case b = 0, y, select, start, up, down, left, right, a, x, l, r, l2, r2, l3, r3
+    }
+
+    private let launcher: GameLauncher
+    private var timer: Timer?
+    private var lastState: [Int: UInt16] = [:]
+    private var comboSince: Date?
+    private var menuComboDown = false
+    private var changesSent = 0
+    private var firstInputLogged = false
+    private var observer: NSObjectProtocol?
+
+    init(launcher: GameLauncher) {
+        self.launcher = launcher
+    }
+
+    func start() {
+        observer = NotificationCenter.default.addObserver(forName: GameLauncher.stateChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.launcherChanged()
+        }
+    }
+
+    private func launcherChanged() {
+        if launcher.isRunning, timer == nil {
+            lastState = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            assignPlayers()
+            let t = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in self?.poll() }
+            RunLoop.main.add(t, forMode: .common)
+            timer = t
+            AppLog.write("Ponte controller attivo: \(GameLauncher.connectedControllers())")
+        } else if !launcher.isRunning, let t = timer {
+            t.invalidate(); timer = nil
+            AppLog.write("Ponte controller fermo: \(changesSent) variazioni inviate a RetroArch")
+        }
+    }
+
+    /// Controller con profilo esteso (DualShock 4 e simili), nell'ordine di collegamento: giocatore 1, 2.
+    private var pads: [GCController] {
+        Array(GCController.controllers().filter { $0.extendedGamepad != nil }.prefix(2))
+    }
+
+    private func assignPlayers() {
+        for (i, c) in pads.enumerated() {
+            c.playerIndex = i == 0 ? .index1 : .index2
+        }
+    }
+
+    // MARK: - Lettura
+
+    static func buttons(of gp: GCExtendedGamepad) -> UInt16 {
+        var s: UInt16 = 0
+        func set(_ p: Pad, _ on: Bool) { if on { s |= 1 << UInt16(p.rawValue) } }
+        let dead: Float = 0.5
+        set(.up, gp.dpad.up.isPressed || gp.leftThumbstick.yAxis.value > dead)
+        set(.down, gp.dpad.down.isPressed || gp.leftThumbstick.yAxis.value < -dead)
+        set(.left, gp.dpad.left.isPressed || gp.leftThumbstick.xAxis.value < -dead)
+        set(.right, gp.dpad.right.isPressed || gp.leftThumbstick.xAxis.value > dead)
+        set(.b, gp.buttonA.isPressed)        // Croce
+        set(.a, gp.buttonB.isPressed)        // Cerchio
+        set(.y, gp.buttonX.isPressed)        // Quadrato
+        set(.x, gp.buttonY.isPressed)        // Triangolo
+        set(.l, gp.leftShoulder.isPressed)
+        set(.r, gp.rightShoulder.isPressed)
+        set(.l2, gp.leftTrigger.isPressed)
+        set(.r2, gp.rightTrigger.isPressed)
+        set(.l3, gp.leftThumbstickButton?.isPressed ?? false)
+        set(.r3, gp.rightThumbstickButton?.isPressed ?? false)
+        set(.select, gp.buttonOptions?.isPressed ?? false) // SHARE
+        set(.start, gp.buttonMenu.isPressed)               // OPTIONS
+        return s
+    }
+
+    private func poll() {
+        guard launcher.isRunning else { return }
+        var comboHeld: Double?
+        var menuCombo = false
+        for (user, c) in pads.enumerated() {
+            guard let gp = c.extendedGamepad else { continue }
+            let now = ControllerBridge.buttons(of: gp)
+            let before = lastState[user] ?? 0
+            if now != before {
+                if !firstInputLogged && now != 0 {
+                    firstInputLogged = true
+                    AppLog.write("Ponte controller: primo pulsante ricevuto dal giocatore \(user + 1) durante il gioco")
+                }
+                for bit in 0..<16 {
+                    let mask: UInt16 = 1 << UInt16(bit)
+                    if (now & mask) != (before & mask) {
+                        ControllerBridge.send(user: user, id: bit, pressed: now & mask != 0)
+                        changesSent += 1
+                    }
+                }
+                lastState[user] = now
+            }
+            if user == 0 {
+                comboHeld = ControllerBridge.quitComboHoldTime(state: now, combo: ControllerSettings.quitCombo)
+                menuCombo = ControllerSettings.quitCombo != .l3r3 && ControllerBridge.has(now, [.l3, .r3])
+            }
+        }
+        // Uscita dal gioco con la combinazione scelta (va tenuta premuta).
+        if let hold = comboHeld {
+            if comboSince == nil { comboSince = Date() }
+            if Date().timeIntervalSince(comboSince!) >= hold {
+                comboSince = nil
+                AppLog.write("Controller: combinazione \(ControllerSettings.quitCombo.title) → uscita dal gioco")
+                launcher.stop()
+            }
+        } else {
+            comboSince = nil
+        }
+        // L3 + R3: menu di RetroArch.
+        if menuCombo && !menuComboDown { RetroArchCommand.send("MENU_TOGGLE") }
+        menuComboDown = menuCombo
+    }
+
+    static func has(_ state: UInt16, _ pads: [Pad]) -> Bool {
+        pads.allSatisfy { state & (1 << UInt16($0.rawValue)) != 0 }
+    }
+
+    /// Tempo per cui tenere premuta la combinazione, oppure nil se non è premuta.
+    static func quitComboHoldTime(state: UInt16, combo: ControllerSettings.QuitCombo) -> Double? {
+        switch combo {
+        case .optionsShare: return has(state, [.start, .select]) ? 1.0 : nil
+        case .l1r1OptionsShare: return has(state, [.l, .r, .start, .select]) ? 0.3 : nil
+        case .l3r3: return has(state, [.l3, .r3]) ? 0.5 : nil
+        case .holdOptions: return state == 1 << UInt16(Pad.start.rawValue) ? 2.0 : nil
+        case .none: return nil
+        }
+    }
+
+    // MARK: - Invio a RetroArch
+
+    /// Pacchetto del gamepad di rete di RetroArch: struct remote_message { int port, device, index, id; uint16_t state; }
+    /// (20 byte con l'allineamento, little endian).
+    static func packet(user: Int, id: Int, pressed: Bool) -> [UInt8] {
+        var bytes: [UInt8] = []
+        func int32(_ v: Int32) { withUnsafeBytes(of: v.littleEndian) { bytes.append(contentsOf: $0) } }
+        int32(Int32(user))   // port
+        int32(1)             // RETRO_DEVICE_JOYPAD
+        int32(0)             // index
+        int32(Int32(id))
+        withUnsafeBytes(of: UInt16(pressed ? 1 : 0).littleEndian) { bytes.append(contentsOf: $0) }
+        bytes.append(contentsOf: [0, 0])
+        return bytes
+    }
+
+    static func send(user: Int, id: Int, pressed: Bool) {
+        let fd = socket(AF_INET, SOCK_DGRAM, 0)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = in_port_t((basePort + UInt16(user)).bigEndian)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        let data = packet(user: user, id: id, pressed: pressed)
+        _ = withUnsafePointer(to: &addr) { ptr in
+            ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+                sendto(fd, data, data.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+    }
+}

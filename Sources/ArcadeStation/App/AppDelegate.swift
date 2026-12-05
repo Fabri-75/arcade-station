@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let library = LibraryStore()
     let controllers = ControllerMonitor()
     let launcher = GameLauncher()
+    lazy var controllerBridge = ControllerBridge(launcher: launcher)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -13,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppLog.write("Avvio ARCADE STATION \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "?") su macOS \(info.operatingSystemVersionString), bundle \(Bundle.main.bundlePath)")
         library.load()
         controllers.start()
+        controllerBridge.start()
 
         // Prepara l'emulatore in background (copia la prima volta o dopo un aggiornamento).
         DispatchQueue.global(qos: .utility).async {
@@ -55,13 +57,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    @objc func chooseControllerDriver(_ sender: NSMenuItem) {
-        if let raw = sender.representedObject as? String, let d = ControllerSettings.Driver(rawValue: raw) {
-            ControllerSettings.driver = d
-            AppLog.write("Controller: driver \(d.rawValue)")
-        }
-    }
-
     @objc func showControllerHelp(_ sender: Any?) {
         let a = NSAlert()
         a.messageText = "DualShock 4"
@@ -75,10 +70,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         • OPTIONS: Start
         • \(ControllerSettings.quitCombo.title): esci e torna alla libreria
         • L3 + R3: menu di RetroArch
+        • Levetta sinistra: come le frecce
 
         Controller collegati ora: \(GameLauncher.connectedControllers())
 
-        Se il pad non risponde nel gioco, prova Controller → Driver → Alternativo – HID.
+        Il primo controller collegato è il giocatore 1, il secondo il giocatore 2.
         """
         a.runModal()
     }
@@ -109,8 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(chooseQuitCombo(_:)) {
             item.state = item.tag == ControllerSettings.quitCombo.rawValue ? .on : .off
-        } else if item.action == #selector(chooseControllerDriver(_:)) {
-            item.state = (item.representedObject as? String) == ControllerSettings.driver.rawValue ? .on : .off
         }
         return true
     }
