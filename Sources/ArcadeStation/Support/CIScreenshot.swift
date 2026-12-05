@@ -25,6 +25,10 @@ enum CIScreenshot {
             }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+            if let cv = findCollectionView(in: window?.contentView), let fl = cv.collectionViewLayout as? NSCollectionViewFlowLayout {
+                let xs = (0..<min(5, cv.numberOfItems(inSection: 0))).compactMap { cv.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))?.frame.minX }
+                print("DIAG window=\(window?.frame.size ?? .zero) cv=\(cv.bounds.size) frame=\(cv.frame.size) scroll=\(cv.enclosingScrollView?.contentSize ?? .zero) item=\(fl.itemSize) inset=\(fl.sectionInset.left),\(fl.sectionInset.right) xs=\(xs) scale=\(window?.backingScaleFactor ?? 0)")
+            }
             var ok = false
             if let window = window,
                let cg = CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(window.windowNumber),
