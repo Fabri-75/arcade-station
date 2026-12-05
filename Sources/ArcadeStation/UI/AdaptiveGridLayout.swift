@@ -14,7 +14,7 @@ final class AdaptiveGridLayout: NSCollectionViewFlowLayout {
     override func prepare() {
         if let cv = collectionView {
             let width = cv.enclosingScrollView?.contentSize.width ?? cv.bounds.width
-            let size = AdaptiveGridLayout.itemSize(forAvailable: width - sectionInset.left - sectionInset.right - 1,
+            let size = AdaptiveGridLayout.itemSize(forAvailable: width - sectionInset.left - sectionInset.right - 24,
                                                    spacing: minimumInteritemSpacing)
             if size != itemSize { itemSize = size }
         }
