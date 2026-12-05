@@ -21,8 +21,8 @@ La tua sala giochi personale per macOS: giochi **arcade** e **Commodore 64**, co
 | 3 | Interfaccia principale | ✅ |
 | 4 | Libreria e scansione ROM (arcade + C64) | ✅ |
 | 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | ✅ |
-| 6 | DualShock 4 USB/Bluetooth | ✅ test CI · **da provare sull'iMac** |
-| 7 | Mappatura pulsanti e profili | — |
+| 6 | DualShock 4 USB/Bluetooth | ✅ |
+| 7 | Mappatura pulsanti e profili | ✅ test CI · **da provare sull'iMac** |
 | 8 | CRT, scanline, salvataggi, screenshot | — |
 | 9 | Test reali | — |
 | 10 | Versione finale installabile | — |
@@ -67,6 +67,10 @@ USB o Bluetooth (Preferenze di Sistema → Bluetooth, tieni premuti SHARE + PS).
 | OPTIONS | Start |
 | **OPTIONS + SHARE tenuti 1 s** | **Esci e torna alla libreria** (configurabile nel menu Controller) |
 | L3 + R3 | Menu di RetroArch |
+
+**Rimappare i tasti:** menu *Controller → Configura tasti…* (⌘K) oppure il pulsante **🎮 TASTI** nella scheda del gioco.
+I profili valgono per tutti i giochi, per un emulatore (FBNeo, MAME 2003-Plus, C64) o per un solo gioco: vince il più specifico.
+Il preset *Picchiaduro 6 tasti* mette i pugni su ▢ △ R1 e i calci su ✕ ◯ R2 (FBNeo).
 
 Salvataggi, stati e screenshot si trovano in *Aiuto → Apri cartella screenshot e salvataggi*.
 Al primo avvio l'emulatore viene copiato in `~/Library/Application Support/ArcadeStation/Emulators` (qualche secondo).
