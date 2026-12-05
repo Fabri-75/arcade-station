@@ -156,7 +156,7 @@ final class LibraryViewController: NSViewController {
 
     @objc private func stopGame() { launcher.stop() }
     @objc private func pauseGame() { RetroArchCommand.send("PAUSE_TOGGLE") }
-    @objc private func saveState() { RetroArchCommand.send("SAVE_STATE") }
+    @objc private func saveState() { ControllerBridge.saveRequests += 1; RetroArchCommand.send("SAVE_STATE") }
     @objc private func loadState() { RetroArchCommand.send("LOAD_STATE") }
     @objc private func takeScreenshot() { RetroArchCommand.send("SCREENSHOT") }
 
@@ -535,7 +535,7 @@ extension LibraryViewController: GameDetailViewDelegate {
                 alert.beginSheetModal(for: window, completionHandler: nil)
             } else if let notice = outcome.notice {
                 let alert = NSAlert()
-                alert.messageText = "Salvataggio di stato non riuscito"
+                alert.messageText = "Salvataggio di stato"
                 alert.informativeText = notice
                 alert.beginSheetModal(for: window, completionHandler: nil)
             }

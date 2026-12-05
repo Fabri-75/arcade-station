@@ -10,6 +10,8 @@ import GameController
 /// Gestisce anche la combinazione per uscire dal gioco.
 final class ControllerBridge {
     static let basePort: UInt16 = 55400
+    /// Richieste di salvataggio inviate durante la partita in corso (pad e pulsanti dell'app).
+    static var saveRequests = 0
 
     /// Identificativi RetroPad (libretro.h, RETRO_DEVICE_ID_JOYPAD_*).
     enum Pad: Int {
@@ -148,6 +150,7 @@ final class ControllerBridge {
                 for c in r.commands {
                     AppLog.write("Controller: scorciatoia → \(c)")
                     RetroArchCommand.send(c)
+                    if c == "SAVE_STATE" { ControllerBridge.saveRequests += 1 }
                     if c.hasPrefix("VOLUME") { RetroArchCommand.send(c) }
                 }
             }

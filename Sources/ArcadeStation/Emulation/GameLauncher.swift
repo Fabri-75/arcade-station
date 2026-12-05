@@ -27,6 +27,7 @@ final class GameLauncher {
             return
         }
         running = game
+        ControllerBridge.saveRequests = 0
         notify()
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -108,6 +109,16 @@ final class GameLauncher {
         let fresh = SaveData.states(for: game).filter { $0.date >= startDate }
         AppLog.write("Salvataggi di stato in questa partita: \(fresh.count) nuovi" +
                      (lines.isEmpty ? " · nessuna riga [State] nel registro di RetroArch" : " · " + lines.suffix(8).joined(separator: " | ")))
+        let requests = ControllerBridge.saveRequests
+        let received = text.components(separatedBy: "Saving state").count - 1
+        let rejected = text.contains("does not support save states") || text.contains("Failed to save")
+        if (requests > 0 || received > 0 || rejected) && fresh.isEmpty {
+            let detail = lines.suffix(4).map { String($0).replacingOccurrences(of: "[INFO] ", with: "") }.joined(separator: "\n")
+            return "Richieste di salvataggio: \(requests) dal controller o dall'app, \(received / 2 > 0 ? received / 2 : received) ricevute da RetroArch.\n"
+                + "Stati creati: nessuno.\n\nEmulatore: \(game.emulator.displayName) · gioco: \(game.setName ?? game.title)\n\n"
+                + (detail.isEmpty ? "RetroArch non ha registrato nessun salvataggio: il comando non è arrivato." : "Risposta di RetroArch:\n" + detail)
+                + "\n\nMandami una foto di questo messaggio."
+        }
         if text.contains("does not support save states") {
             return "\(game.emulator.displayName) non supporta i salvataggi di stato per \(game.title). "
                 + "Puoi comunque giocare normalmente; per salvare a metà partita serve un gioco o un emulatore che li supporti."
