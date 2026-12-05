@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 RA_VERSION=1.22.2
 OUT=build/Emulators
-STAMP="retroarch-$RA_VERSION"
+STAMP="retroarch-$RA_VERSION-portable"
 if [ -f "$OUT/VERSION" ] && grep -q "^$STAMP" "$OUT/VERSION" && [ -x "$OUT/RetroArch.app/Contents/MacOS/RetroArch" ]; then
   echo "Emulatori già pronti: $(cat "$OUT/VERSION")"; exit 0
 fi
@@ -21,6 +21,9 @@ ASSETS=../Emulators/RetroArch.app/Contents/Resources/assets.zip
 unzip -q "$ASSETS" "autoconfig/*" "info/fbneo_libretro.info" "info/mame2003_plus_libretro.info" "info/vice_x64sc_libretro.info" \
   "shaders/shaders_glsl/crt/*" "shaders/shaders_glsl/scanlines/*" "shaders/shaders_glsl/stock.glsl" -d ../Emulators/assets || true
 rm -f "$ASSETS"
+# Modalità portatile: RetroArch usa ~/Library/Application Support invece di ~/Documents
+# (su Catalina scrivere in Documenti fa comparire una richiesta di permesso).
+/usr/libexec/PlistBuddy -c "Add :RAPortableInstall bool true" ../Emulators/RetroArch.app/Contents/Info.plist
 # Teniamo solo i profili controller per macOS (hid) e quelli generici.
 find ../Emulators/assets/autoconfig -mindepth 1 -maxdepth 1 -type d ! -name hid ! -name mfi -exec rm -rf {} +
 

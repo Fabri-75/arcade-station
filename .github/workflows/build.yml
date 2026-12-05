@@ -49,11 +49,13 @@ jobs:
             --ci-play "gridlee,robby,supertnk,arcade-station-test.prg" --ci-play-dir "$PWD/build/gameshots"
           echo "--- registro dell'app ---"; cat ~/Library/Logs/ArcadeStation/arcadestation.log
           echo "--- registro emulatore (ultima partita) ---"; grep -E "ERROR|WARN|Content|Core\]|Screenshot" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -40 || true
-          echo "--- file in Documents? ---"; ls ~/Documents/RetroArch 2>/dev/null && echo "ATTENZIONE: RetroArch ha scritto in Documents" || echo "nessuno (ok)"
+          echo "--- file in Documents? ---"
+          if [ -e ~/Documents/RetroArch ]; then find ~/Documents/RetroArch | head; echo "ERRORE: RetroArch ha scritto in Documents"; exit 1; else echo "nessuno (ok)"; fi
 
       - name: Screenshot nel log (per la revisione remota)
         run: |
           ls -la build/gameshots || true
+          ls -la ~/Library/Application\ Support/ArcadeStation/ ~/Library/Application\ Support/RetroArch 2>/dev/null | head -30 || true
           for f in build/gameshots/*.png; do [ -f "$f" ] && cp "$f" "build/game-$(basename "$f" .png).png"; done
           for p in build/screenshot-ui.png build/screenshot.png build/game-*.png; do
             [ -f "$p" ] || continue
