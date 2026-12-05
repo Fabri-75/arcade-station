@@ -19,8 +19,8 @@ La tua sala giochi personale per macOS: giochi **arcade** e **Commodore 64**, co
 | 1 | Analisi del Mac | ✅ [docs/FASE1_ANALISI_MAC.md](docs/FASE1_ANALISI_MAC.md) |
 | 2 | Architettura | ✅ [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md) |
 | 3 | Interfaccia principale | ✅ |
-| 4 | Libreria e scansione ROM (arcade + C64) | ✅ test CI · **da provare sull'iMac** |
-| 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | — |
+| 4 | Libreria e scansione ROM (arcade + C64) | ✅ |
+| 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | ✅ test CI · **da provare sull'iMac** |
 | 6 | DualShock 4 USB/Bluetooth | — |
 | 7 | Mappatura pulsanti e profili | — |
 | 8 | CRT, scanline, salvataggi, screenshot | — |
@@ -38,6 +38,25 @@ La tua sala giochi personale per macOS: giochi **arcade** e **Commodore 64**, co
 Menu **Sviluppo → Carica dati di anteprima interfaccia** riempie la griglia con giochi **fittizi** per provare filtri, ricerca, preferiti e scheda. **Sviluppo → Rimuovi dati di anteprima** li toglie.
 
 Scorciatoie: **⌘F** cerca · **⌃⌘F** schermo intero · **Invio** o doppio clic avvia · **⌘O** aggiunge una cartella · **⌘G** Gestione ROM · **⌘R** aggiorna la libreria.
+
+## Giocare
+
+Seleziona un gioco e premi **▶ GIOCA** (oppure Invio o doppio clic): il gioco parte a schermo intero.
+
+| Tasto | Funzione |
+|---|---|
+| Frecce | Movimento |
+| X / Z (poi A, S) | Pulsanti 1, 2 (3, 4) |
+| Invio | Start |
+| Maiusc destro | Gettone (Insert Coin) |
+| **Esc** | **Esci e torna alla libreria** |
+| P | Pausa |
+| F2 / F4 | Salva / carica lo stato |
+| F8 | Screenshot |
+| F1 | Menu di RetroArch |
+
+Salvataggi, stati e screenshot si trovano in *Aiuto → Apri cartella screenshot e salvataggi*.
+Al primo avvio l'emulatore viene copiato in `~/Library/Application Support/ArcadeStation/Emulators` (qualche secondo).
 
 ## Compilare
 
