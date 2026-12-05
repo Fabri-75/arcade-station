@@ -1,0 +1,13 @@
+name: Probe compatibilita emulatori
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/probe.yml", "scripts/probe_emulators.sh"]
+
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/probe_emulators.sh
