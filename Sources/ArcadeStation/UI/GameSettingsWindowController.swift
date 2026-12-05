@@ -10,7 +10,7 @@ final class GameSettingsWindowController: NSWindowController {
     private let shortcutsCheck = NSButton(checkboxWithTitle: "Scorciatoie dal controller con SHARE tenuto premuto", target: nil, action: nil)
 
     convenience init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 560),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 560),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "Impostazioni di gioco"
         w.appearance = NSAppearance(named: .darkAqua)
