@@ -170,7 +170,15 @@ enum CIScreenshot {
                 let w = NSApp.windows.first { $0.title == "Configura tasti del controller" }
                 let shot = w.map { capture($0, to: controlsPath) } ?? false
                 print(shot ? "CI screenshot tasti salvato: \(controlsPath)" : "CI screenshot tasti FALLITO")
-                finish()
+                guard let settingsPath = argument("--ci-settings-shot") else { finish(); return }
+                w?.close()
+                app.openGameSettings(nil)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    let sw = NSApp.windows.first { $0.title == "Impostazioni di gioco" }
+                    let ok2 = sw.map { capture($0, to: settingsPath) } ?? false
+                    print(ok2 ? "CI screenshot impostazioni salvato: \(settingsPath)" : "CI screenshot impostazioni FALLITO")
+                    finish()
+                }
             }
         }
     }

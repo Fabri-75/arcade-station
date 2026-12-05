@@ -22,8 +22,8 @@ La tua sala giochi personale per macOS: giochi **arcade** e **Commodore 64**, co
 | 4 | Libreria e scansione ROM (arcade + C64) | ✅ |
 | 5 | Motore di emulazione (RetroArch: FBNeo, MAME 2003-Plus, VICE) | ✅ |
 | 6 | DualShock 4 USB/Bluetooth | ✅ |
-| 7 | Mappatura pulsanti e profili | ✅ test CI · **da provare sull'iMac** |
-| 8 | CRT, scanline, salvataggi, screenshot | — |
+| 7 | Mappatura pulsanti e profili | ✅ |
+| 8 | CRT, scanline, salvataggi, screenshot | ✅ test CI · **da provare sull'iMac** |
 | 9 | Test reali | — |
 | 10 | Versione finale installabile | — |
 
@@ -71,6 +71,13 @@ USB o Bluetooth (Preferenze di Sistema → Bluetooth, tieni premuti SHARE + PS).
 **Rimappare i tasti:** menu *Controller → Configura tasti…* (⌘K) oppure il pulsante **🎮 TASTI** nella scheda del gioco.
 I profili valgono per tutti i giochi, per un emulatore (FBNeo, MAME 2003-Plus, C64) o per un solo gioco: vince il più specifico.
 Il preset *Picchiaduro 6 tasti* mette i pugni su ▢ △ R1 e i calci su ✕ ◯ R2 (FBNeo).
+
+### Filtri, volume, salvataggi (Fase 8)
+
+- *ARCADE STATION → Impostazioni di gioco…* (⌘,): filtro video (Scanline, CRT leggero, CRT curvo, CRT a fosfori), pixel perfetti, volume, scorciatoie dal pad.
+- Scorciatoie con **SHARE tenuto premuto**: + R1 salva stato · + L1 carica l'ultimo stato · + ▢ screenshot · + △ pausa · + su/giù volume · + ✕ audio sì/no. SHARE da solo resta il gettone.
+- Tastiera: F2/F4 stato, F8 screenshot, P pausa, F10 audio, F11/F12 volume.
+- Scheda del gioco → **💾 SALVATI**: stati con miniatura (*Riprendi da qui*, *Elimina*) e screenshot.
 
 Salvataggi, stati e screenshot si trovano in *Aiuto → Apri cartella screenshot e salvataggi*.
 Al primo avvio l'emulatore viene copiato in `~/Library/Application Support/ArcadeStation/Emulators` (qualche secondo).
