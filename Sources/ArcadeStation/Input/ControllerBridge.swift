@@ -28,14 +28,36 @@ final class ControllerBridge {
     private var observer: NSObjectProtocol?
     private var mapping = ButtonMapping.standard
     private var shortcutStates: [Int: ShortcutState] = [:]
+    private var pressedAt: [Int: [Int: Date]] = [:]
+
+    /// Ogni pressione arriva al gioco per almeno 0,1 s: alcuni giochi arcade leggono START e gettone
+    /// solo ogni pochi fotogrammi e perderebbero un tocco veloce.
+    static let minimumPress: TimeInterval = 0.1
+
+    private func holdAtLeast(_ state: UInt16, user: Int, at now: Date) -> UInt16 {
+        var out = state
+        var times = pressedAt[user] ?? [:]
+        let before = lastState[user] ?? 0
+        for bit in 0..<16 {
+            let mask: UInt16 = 1 << UInt16(bit)
+            if state & mask != 0 {
+                if before & mask == 0 { times[bit] = now }
+            } else if before & mask != 0, let t = times[bit], now.timeIntervalSince(t) < ControllerBridge.minimumPress {
+                out |= mask   // rilasciato troppo presto: lo teniamo premuto ancora un attimo
+            }
+        }
+        pressedAt[user] = times
+        return out
+    }
 
     /// SHARE come tasto modificatore: tenuto premuto, gli altri tasti diventano scorciatoie;
     /// premuto da solo vale come prima (gettone), inviato al rilascio.
     struct ShortcutState {
         var shareHeld = false
-        var used = false
+        var used = false            // usato per una scorciatoia: niente gettone
+        var optionsDuring = false   // OPTIONS premuto mentre SHARE era giù
         var previous: UInt16 = 0
-        var tapUntil: Date?
+        var taps: [(bit: UInt16, from: Date, until: Date)] = []
     }
 
     static let shortcuts: [(PadButton, String, String)] = [
@@ -52,20 +74,25 @@ final class ControllerBridge {
         var forward = physical
         var commands: [String] = []
         if physical & PadButton.share.bit != 0 {
-            if !st.shareHeld { st.shareHeld = true; st.used = false }
+            if !st.shareHeld { st.shareHeld = true; st.used = false; st.optionsDuring = false }
             let pressed = physical & ~st.previous
             for (b, cmd, _) in shortcuts where pressed & b.bit != 0 {
                 commands.append(cmd); st.used = true
             }
-            if physical & PadButton.options.bit != 0 { st.used = true }  // combinazione di uscita
+            if physical & PadButton.options.bit != 0 { st.optionsDuring = true }
             forward = 0
         } else if st.shareHeld {
             st.shareHeld = false
-            if !st.used { st.tapUntil = now.addingTimeInterval(0.12) }
+            // SHARE da solo = gettone; SHARE poi OPTIONS insieme (senza tenerli 1 s) = gettone + START.
+            if !st.used {
+                st.taps.append((PadButton.share.bit, now, now.addingTimeInterval(0.12)))
+                if st.optionsDuring {
+                    st.taps.append((PadButton.options.bit, now.addingTimeInterval(0.2), now.addingTimeInterval(0.35)))
+                }
+            }
         }
-        if let t = st.tapUntil {
-            if now < t { forward |= PadButton.share.bit } else { st.tapUntil = nil }
-        }
+        st.taps.removeAll { now >= $0.until }
+        for t in st.taps where now >= t.from { forward |= t.bit }
         st.previous = physical
         return (forward, commands)
     }
@@ -82,7 +109,7 @@ final class ControllerBridge {
 
     private func launcherChanged() {
         if launcher.isRunning, timer == nil {
-            lastState = [:]; shortcutStates = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
             let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
             mapping = resolved.mapping
@@ -154,7 +181,7 @@ final class ControllerBridge {
                     if c.hasPrefix("VOLUME") { RetroArchCommand.send(c) }
                 }
             }
-            let now = mapping.retroState(physical: forward)
+            let now = holdAtLeast(mapping.retroState(physical: forward), user: user, at: Date())
             let before = lastState[user] ?? 0
             if now != before {
                 if !firstInputLogged && now != 0 {

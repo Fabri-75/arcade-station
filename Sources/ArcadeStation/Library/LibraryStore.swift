@@ -7,6 +7,7 @@ struct UserData: Codable {
     var playCount: [String: Int] = [:]
     var playSeconds: [String: Double]? = [:]
     var romFolders: [String] = []
+    var emulatorOverride: [String: String]? = [:]   // id gioco → emulatore scelto a mano
 }
 
 /// Sorgente unica di verità per libreria, preferiti e cronologia.
@@ -28,8 +29,8 @@ final class LibraryStore {
     // MARK: Caricamento / salvataggio
 
     func load() {
-        games = JSONStorage.load([Game].self, from: AppPaths.libraryFile) ?? []
         user = JSONStorage.load(UserData.self, from: AppPaths.userDataFile) ?? UserData()
+        games = applyOverrides(JSONStorage.load([Game].self, from: AppPaths.libraryFile) ?? [])
         lastReport = JSONStorage.load(ScanReport.self, from: AppPaths.scanReportFile)
         notify()
     }
@@ -134,6 +135,31 @@ final class LibraryStore {
 
     // MARK: Modifiche
 
+    /// Emulatore scelto a mano per un gioco arcade (nil = automatico).
+    func setEmulator(_ kind: EmulatorKind?, for game: Game) {
+        var map = user.emulatorOverride ?? [:]
+        map[game.id] = kind?.rawValue
+        user.emulatorOverride = map
+        games = applyOverrides(games)
+        AppLog.write("Emulatore per \(game.title): \(kind?.displayName ?? "automatico")")
+        changed()
+    }
+
+    func hasEmulatorOverride(_ game: Game) -> Bool { user.emulatorOverride?[game.id] != nil }
+
+    private func applyOverrides(_ list: [Game]) -> [Game] {
+        list.map { g in
+            var g = g
+            let auto = g.autoEmulator ?? g.emulator
+            if let raw = user.emulatorOverride?[g.id], let k = EmulatorKind(rawValue: raw), g.emulatorOptions?[raw] != nil {
+                g.emulator = k
+            } else {
+                g.emulator = auto
+            }
+            return g
+        }
+    }
+
     func toggleFavorite(_ game: Game) {
         if user.favorites.contains(game.id) { user.favorites.remove(game.id) } else { user.favorites.insert(game.id) }
         changed()
@@ -161,7 +187,7 @@ final class LibraryStore {
     }
 
     func replaceGames(_ newGames: [Game]) {
-        games = newGames.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        games = applyOverrides(newGames).sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         changed()
     }
 

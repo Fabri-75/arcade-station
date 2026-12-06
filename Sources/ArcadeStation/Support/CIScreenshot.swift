@@ -47,7 +47,7 @@ enum CIScreenshot {
                 let r = report ?? ScanReport()
                 print(String(format: "CI scansione in %.2fs: pronti=%d incompleti=%d senzaBIOS=%d nonverificabili=%d nonriconosciuti=%d",
                              Date().timeIntervalSince(start), r.playable, r.incomplete, r.missingBios, r.unverified, r.unrecognized.count))
-                for g in library.games { print("CI gioco: \(g.setName ?? g.id) | \(g.title) | \(g.year ?? "-") | \(g.genre.rawValue) | \(g.emulator.rawValue) | \(g.status.rawValue)") }
+                for g in library.games { print("CI gioco: \(g.setName ?? g.id) | \(g.title) | \(g.year ?? "-") | \(g.genre.rawValue) | \(g.emulator.rawValue) | \(g.status.rawValue) | opzioni=\(g.emulatorOptions ?? [:])") }
                 if let list = argument("--ci-play"), let shots = argument("--ci-play-dir") {
                     let wanted = list.split(separator: ",").map(String.init)
                     let games = wanted.compactMap { w in library.games.first { $0.setName == w || $0.title == w || ($0.romPath ?? "").hasSuffix("/" + w) } }

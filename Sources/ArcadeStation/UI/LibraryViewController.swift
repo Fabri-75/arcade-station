@@ -542,6 +542,21 @@ extension LibraryViewController: GameDetailViewDelegate {
         }
     }
 
+    func detailViewDidChooseEmulator(_ game: Game, _ kind: EmulatorKind?) {
+        library.setEmulator(kind, for: game)
+        if let updated = library.game(withID: game.id) {
+            detailView.show(updated, favorite: library.isFavorite(updated))
+            if let k = kind, (updated.emulatorOptions?[k.rawValue] ?? 0) > 0, let window = view.window {
+                let a = NSAlert()
+                a.messageText = "\(k.displayName) per \(updated.title)"
+                a.informativeText = "I file del tuo archivio non corrispondono tutti a quelli attesi da \(k.displayName) "
+                    + "(\(updated.emulatorOptions?[k.rawValue] ?? 0) diversi). Il gioco potrebbe partire lo stesso: provalo. "
+                    + "Se non parte, torna su \"Automatico\"."
+                a.beginSheetModal(for: window, completionHandler: nil)
+            }
+        }
+    }
+
     func detailViewDidToggleFavorite(_ game: Game) {
         library.toggleFavorite(game)
     }

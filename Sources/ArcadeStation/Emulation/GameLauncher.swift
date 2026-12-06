@@ -117,11 +117,15 @@ final class GameLauncher {
             return "Richieste di salvataggio: \(requests) dal controller o dall'app, \(received / 2 > 0 ? received / 2 : received) ricevute da RetroArch.\n"
                 + "Stati creati: nessuno.\n\nEmulatore: \(game.emulator.displayName) · gioco: \(game.setName ?? game.title)\n\n"
                 + (detail.isEmpty ? "RetroArch non ha registrato nessun salvataggio: il comando non è arrivato." : "Risposta di RetroArch:\n" + detail)
-                + "\n\nMandami una foto di questo messaggio."
+                + (game.emulator == .mame && game.emulatorOptions?["fbneo"] != nil
+                    ? "\n\nCon MAME 2003-Plus alcuni giochi non si possono salvare. Nella scheda del gioco scegli Emulatore → FinalBurn Neo e riprova."
+                    : "\n\nMandami una foto di questo messaggio.")
         }
         if text.contains("does not support save states") {
             return "\(game.emulator.displayName) non supporta i salvataggi di stato per \(game.title). "
-                + "Puoi comunque giocare normalmente; per salvare a metà partita serve un gioco o un emulatore che li supporti."
+                + (game.emulatorOptions?["fbneo"] != nil && game.emulator != .fbneo
+                   ? "Nella scheda del gioco scegli Emulatore → FinalBurn Neo, che li supporta."
+                   : "Puoi comunque giocare normalmente.")
         }
         if text.contains("Failed to save state") {
             return "RetroArch non è riuscito a salvare lo stato di \(game.title). Dettagli in Aiuto → Mostra registro."

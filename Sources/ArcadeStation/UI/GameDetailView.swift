@@ -5,6 +5,7 @@ protocol GameDetailViewDelegate: AnyObject {
     func detailViewDidToggleFavorite(_ game: Game)
     func detailViewDidRequestControls(_ game: Game)
     func detailViewDidRequestSaves(_ game: Game)
+    func detailViewDidChooseEmulator(_ game: Game, _ kind: EmulatorKind?)
 }
 
 /// Scheda laterale del gioco selezionato: copertina, dati, descrizione, GIOCA.
@@ -23,6 +24,18 @@ final class GameDetailView: NSView {
                                              target: self, action: #selector(play))
     private lazy var controlsButton = NeonButton(title: "🎮 TASTI", color: Theme.neonCyan, fontSize: 11,
                                                  target: self, action: #selector(controls))
+    private let emulatorPopup = NSPopUpButton()
+    private let emulatorLabel = Theme.label("Emulatore:", font: Theme.body(12, weight: .semibold), color: Theme.textSecondary)
+    private lazy var emulatorRow: NSStackView = {
+        emulatorPopup.translatesAutoresizingMaskIntoConstraints = false
+        emulatorPopup.controlSize = .small
+        emulatorPopup.font = Theme.body(12)
+        emulatorPopup.target = self
+        emulatorPopup.action = #selector(emulatorChosen)
+        let row = NSStackView(views: [emulatorLabel, emulatorPopup])
+        row.spacing = 8
+        return row
+    }()
     private lazy var savesButton = NeonButton(title: "💾 SALVATI", color: Theme.neonGreen, fontSize: 11,
                                               target: self, action: #selector(saves))
     private lazy var favoriteButton = NeonButton(title: "☆ PREFERITO", color: Theme.neonYellow, fontSize: 11,
@@ -57,7 +70,7 @@ final class GameDetailView: NSView {
         content.alignment = .leading
         content.spacing = 10
         content.translatesAutoresizingMaskIntoConstraints = false
-        for v in [cover, titleLabel, metaLabel, statusLabel, summaryLabel, playButton, secondaryRow] as [NSView] {
+        for v in [cover, titleLabel, metaLabel, statusLabel, emulatorRow, summaryLabel, playButton, secondaryRow] as [NSView] {
             content.addArrangedSubview(v)
         }
         content.setCustomSpacing(18, after: summaryLabel)
@@ -114,10 +127,39 @@ final class GameDetailView: NSView {
         favoriteButton.setNeonTitle(favorite ? "★ PREFERITO" : "☆ PREFERITI")
         favoriteButton.isActive = favorite
         playButton.isEnabled = game.status.isPlayable
+        configureEmulatorPopup(for: game)
         savesButton.isEnabled = !game.isPreview
     }
 
     @objc private func play() { if let g = game { delegate?.detailViewDidRequestPlay(g) } }
+    private func configureEmulatorPopup(for game: Game) {
+        let options = (game.emulatorOptions ?? [:]).compactMap { (k, v) in EmulatorKind(rawValue: k).map { ($0, v) } }
+            .sorted { $0.0.rawValue < $1.0.rawValue }
+        emulatorRow.isHidden = options.count < 2 || game.isPreview
+        summaryLabel.maximumNumberOfLines = emulatorRow.isHidden ? 13 : 10
+        guard !emulatorRow.isHidden else { return }
+        emulatorPopup.removeAllItems()
+        let auto = game.autoEmulator ?? game.emulator
+        emulatorPopup.addItem(withTitle: "Automatico (\(auto.displayName))")
+        emulatorPopup.lastItem?.representedObject = nil
+        for (kind, missing) in options {
+            let note = missing == 0 ? "" : " – \(missing) file diversi"
+            emulatorPopup.addItem(withTitle: kind.displayName + note)
+            emulatorPopup.lastItem?.representedObject = kind.rawValue
+        }
+        if game.emulator != auto, let i = emulatorPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == game.emulator.rawValue }) {
+            emulatorPopup.selectItem(at: i)
+        } else {
+            emulatorPopup.selectItem(at: 0)
+        }
+    }
+
+    @objc private func emulatorChosen() {
+        guard let g = game else { return }
+        let raw = emulatorPopup.selectedItem?.representedObject as? String
+        delegate?.detailViewDidChooseEmulator(g, raw.flatMap(EmulatorKind.init(rawValue:)))
+    }
+
     @objc private func saves() { if let g = game { delegate?.detailViewDidRequestSaves(g) } }
     @objc private func controls() { if let g = game { delegate?.detailViewDidRequestControls(g) } }
     @objc private func toggleFavorite() { if let g = game { delegate?.detailViewDidToggleFavorite(g) } }

@@ -50,6 +50,19 @@ final class ControllerSettingsTests: XCTestCase {
         XCTAssertEqual(r.forward, PadButton.cross.bit)
     }
 
+    func testShareThenOptionsGivesCoinAndStart() {
+        var st = ControllerBridge.ShortcutState()
+        let t0 = Date()
+        _ = ControllerBridge.applyShortcuts(physical: PadButton.share.bit, state: &st, now: t0)
+        _ = ControllerBridge.applyShortcuts(physical: PadButton.share.bit | PadButton.options.bit, state: &st, now: t0)
+        var r = ControllerBridge.applyShortcuts(physical: PadButton.options.bit, state: &st, now: t0.addingTimeInterval(0.05))
+        XCTAssertEqual(r.forward & PadButton.share.bit, PadButton.share.bit)    // gettone
+        r = ControllerBridge.applyShortcuts(physical: 0, state: &st, now: t0.addingTimeInterval(0.3))
+        XCTAssertEqual(r.forward, PadButton.options.bit)                         // poi START
+        r = ControllerBridge.applyShortcuts(physical: 0, state: &st, now: t0.addingTimeInterval(0.5))
+        XCTAssertEqual(r.forward, 0)
+    }
+
     func testStandardMapping() {
         let m = ButtonMapping.standard
         let s = m.retroState(physical: PadButton.cross.bit | PadButton.share.bit | PadButton.left.bit)

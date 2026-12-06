@@ -150,12 +150,17 @@ final class RomScanner {
         let (title, variant) = RomScanner.splitTitle(best.entry.title)
         let e = best.entry
         let summary = e.history ?? RomScanner.italianSummary(title: title, entry: e)
-        return Game(id: "arcade:\(name)", title: title, variant: variant, year: e.year.isEmpty ? nil : e.year,
+        var options: [String: Int] = [:]
+        for r in results { options[r.emulator.rawValue] = r.missing.count }
+        var game = Game(id: "arcade:\(name)", title: title, variant: variant, year: e.year.isEmpty ? nil : e.year,
                     manufacturer: e.manufacturer.isEmpty ? nil : e.manufacturer, genre: e.genre, summary: summary,
                     emulator: best.emulator, status: status, romPath: url.path, coverPath: nil, platform: .arcade,
                     setName: name, parentSet: e.parent,
                     missingFiles: best.missing.isEmpty || status == .ok ? nil : Array(best.missing.prefix(20).map { $0.name }),
                     requiredBios: best.bios)
+        game.emulatorOptions = options
+        game.autoEmulator = best.emulator
+        return game
     }
 
     private func verify(_ entry: GameCatalog.ArcadeEntry, in db: [String: GameCatalog.ArcadeEntry], emulator: EmulatorKind,

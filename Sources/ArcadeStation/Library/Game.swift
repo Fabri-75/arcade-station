@@ -82,12 +82,16 @@ struct Game: Codable, Hashable {
     var parentSet: String?          // set padre se è un clone
     var missingFiles: [String]?     // file ROM mancanti (max 20)
     var requiredBios: String?       // es. "neogeo"
+    /// Emulatori arcade che conoscono questo set → numero di file diversi/mancanti per ciascuno.
+    var emulatorOptions: [String: Int]?
+    /// Emulatore scelto dalla scansione (quello usato con "Automatico").
+    var autoEmulator: EmulatorKind?
 
     var system: Platform { platform ?? .arcade }
 
     enum CodingKeys: String, CodingKey {
         case id, title, variant, year, manufacturer, genre, summary, emulator, status, romPath, coverPath
-        case isPreview, platform, setName, parentSet, missingFiles, requiredBios
+        case isPreview, platform, setName, parentSet, missingFiles, requiredBios, emulatorOptions, autoEmulator
     }
 
     init(id: String, title: String, variant: String? = nil, year: String?, manufacturer: String?, genre: Genre,
@@ -119,5 +123,7 @@ struct Game: Codable, Hashable {
         parentSet = try c.decodeIfPresent(String.self, forKey: .parentSet)
         missingFiles = try c.decodeIfPresent([String].self, forKey: .missingFiles)
         requiredBios = try c.decodeIfPresent(String.self, forKey: .requiredBios)
+        emulatorOptions = try? c.decodeIfPresent([String: Int].self, forKey: .emulatorOptions)
+        autoEmulator = try? c.decodeIfPresent(EmulatorKind.self, forKey: .autoEmulator)
     }
 }
