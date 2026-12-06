@@ -86,7 +86,7 @@ struct ButtonMapping: Equatable {
 
     static let standard = ButtonMapping(assignments: [
         .cross: .b, .circle: .a, .square: .y, .triangle: .x,
-        .l1: .l, .r1: .r, .l2: .l2, .r2: .r2, .l3: .some(nil), .r3: .some(nil),
+        .l1: .l, .r1: .r, .l2: .l2, .r2: .r2, .l3: ControllerBridge.Pad?.none, .r3: ControllerBridge.Pad?.none,
         .share: .select, .options: .start,
     ], commands: [.r3: .saveState, .l3: .loadState])
 
@@ -95,7 +95,7 @@ struct ButtonMapping: Equatable {
     static let fighting6 = ButtonMapping(assignments: [
         .square: .y, .triangle: .x, .r1: .l,
         .cross: .b, .circle: .a, .r2: .r,
-        .l1: .l, .l2: .r, .l3: .some(nil), .r3: .some(nil),
+        .l1: .l, .l2: .r, .l3: ControllerBridge.Pad?.none, .r3: ControllerBridge.Pad?.none,
         .share: .select, .options: .start,
     ], commands: [.r3: .saveState, .l3: .loadState])
 
