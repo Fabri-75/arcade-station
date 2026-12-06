@@ -92,7 +92,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         • SHARE: gettone (Insert Coin)
         • OPTIONS: Start
         • \(ControllerSettings.quitCombo.title): esci e torna alla libreria
-        • L3 + R3: menu di RetroArch
+        • R3 (premi la levetta destra): salva lo stato
+        • L3 (premi la levetta sinistra): carica l'ultimo stato
         • Levetta sinistra: come le frecce
 
         Controller collegati ora: \(GameLauncher.connectedControllers())

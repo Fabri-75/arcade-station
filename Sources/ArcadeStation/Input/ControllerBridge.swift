@@ -29,6 +29,7 @@ final class ControllerBridge {
     private var mapping = ButtonMapping.standard
     private var shortcutStates: [Int: ShortcutState] = [:]
     private var pressedAt: [Int: [Int: Date]] = [:]
+    private var previousForward: [Int: UInt16] = [:]
 
     /// Ogni pressione arriva al gioco per almeno 0,1 s: alcuni giochi arcade leggono START e gettone
     /// solo ogni pochi fotogrammi e perderebbero un tocco veloce.
@@ -109,7 +110,7 @@ final class ControllerBridge {
 
     private func launcherChanged() {
         if launcher.isRunning, timer == nil {
-            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
             let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
             mapping = resolved.mapping
@@ -164,7 +165,6 @@ final class ControllerBridge {
     private func poll() {
         guard launcher.isRunning else { return }
         var comboHeld: Double?
-        var menuCombo = false
         for (user, c) in pads.enumerated() {
             guard let gp = c.extendedGamepad else { continue }
             let phys = ControllerBridge.physical(of: gp)
@@ -180,6 +180,15 @@ final class ControllerBridge {
                     if c == "SAVE_STATE" { ControllerBridge.saveRequests += 1 }
                     if c.hasPrefix("VOLUME") { RetroArchCommand.send(c) }
                 }
+            }
+            // Tasti con un comando (es. R3 = salva stato): si inviano al momento della pressione.
+            let edges = forward & ~(previousForward[user] ?? 0)
+            previousForward[user] = forward
+            for b in PadButton.remappable where edges & b.bit != 0 {
+                guard let cmd = mapping.command(for: b) else { continue }
+                AppLog.write("Controller: \(b.displayName.trimmingCharacters(in: .whitespaces)) → \(cmd.rawValue)")
+                RetroArchCommand.send(cmd.rawValue)
+                if cmd == .saveState { ControllerBridge.saveRequests += 1 }
             }
             let now = holdAtLeast(mapping.retroState(physical: forward), user: user, at: Date())
             let before = lastState[user] ?? 0
@@ -199,7 +208,6 @@ final class ControllerBridge {
             }
             if user == 0 {
                 comboHeld = ControllerBridge.quitComboHoldTime(physical: phys, combo: ControllerSettings.quitCombo)
-                menuCombo = ControllerSettings.quitCombo != .l3r3 && ControllerBridge.has(phys, [.l3, .r3])
             }
         }
         // Uscita dal gioco con la combinazione scelta (va tenuta premuta).
@@ -213,9 +221,6 @@ final class ControllerBridge {
         } else {
             comboSince = nil
         }
-        // L3 + R3: menu di RetroArch.
-        if menuCombo && !menuComboDown { RetroArchCommand.send("MENU_TOGGLE") }
-        menuComboDown = menuCombo
     }
 
     static func has(_ physical: UInt16, _ buttons: [PadButton]) -> Bool {

@@ -66,7 +66,8 @@ USB o Bluetooth (Preferenze di Sistema → Bluetooth, tieni premuti SHARE + PS).
 | SHARE | Gettone |
 | OPTIONS | Start |
 | **OPTIONS + SHARE tenuti 1 s** | **Esci e torna alla libreria** (configurabile nel menu Controller) |
-| L3 + R3 | Menu di RetroArch |
+| R3 (premi la levetta destra) | Salva lo stato |
+| L3 (premi la levetta sinistra) | Carica l'ultimo stato |
 
 **Rimappare i tasti:** menu *Controller → Configura tasti…* (⌘K) oppure il pulsante **🎮 TASTI** nella scheda del gioco.
 I profili valgono per tutti i giochi, per un emulatore (FBNeo, MAME 2003-Plus, C64) o per un solo gioco: vince il più specifico.

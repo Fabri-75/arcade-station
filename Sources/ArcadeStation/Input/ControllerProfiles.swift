@@ -58,26 +58,54 @@ extension ControllerBridge.Pad {
     }
 }
 
-/// Assegnazione tasto fisico → funzione RetroPad (nil = nessuna funzione).
+/// Azioni di RetroArch assegnabili a un tasto (comandi di rete). Codice salvato = 100 + indice.
+enum PadCommand: String, CaseIterable {
+    case saveState = "SAVE_STATE", loadState = "LOAD_STATE", screenshot = "SCREENSHOT", pause = "PAUSE_TOGGLE"
+
+    var code: Int { 100 + PadCommand.allCases.firstIndex(of: self)! }
+    init?(code: Int) {
+        let i = code - 100
+        guard PadCommand.allCases.indices.contains(i) else { return nil }
+        self = PadCommand.allCases[i]
+    }
+
+    var title: String {
+        switch self {
+        case .saveState: return "💾 Salva stato"
+        case .loadState: return "↺ Carica l'ultimo stato"
+        case .screenshot: return "📷 Screenshot"
+        case .pause: return "⏸ Pausa"
+        }
+    }
+}
+
+/// Assegnazione tasto fisico → funzione RetroPad (nil = nessuna funzione) oppure comando.
 struct ButtonMapping: Equatable {
     var assignments: [PadButton: ControllerBridge.Pad?]
+    var commands: [PadButton: PadCommand] = [:]
 
     static let standard = ButtonMapping(assignments: [
         .cross: .b, .circle: .a, .square: .y, .triangle: .x,
-        .l1: .l, .r1: .r, .l2: .l2, .r2: .r2, .l3: .l3, .r3: .r3,
+        .l1: .l, .r1: .r, .l2: .l2, .r2: .r2, .l3: .some(nil), .r3: .some(nil),
         .share: .select, .options: .start,
-    ])
+    ], commands: [.r3: .saveState, .l3: .loadState])
 
     /// Picchiaduro a 6 tasti con FBNeo (Street Fighter II e simili): pugni Y, X, L e calci B, A, R.
     /// Sul pad: Quadrato/Triangolo/R1 = pugni, Croce/Cerchio/R2 = calci.
     static let fighting6 = ButtonMapping(assignments: [
         .square: .y, .triangle: .x, .r1: .l,
         .cross: .b, .circle: .a, .r2: .r,
-        .l1: .l, .l2: .r, .l3: .l3, .r3: .r3,
+        .l1: .l, .l2: .r, .l3: .some(nil), .r3: .some(nil),
         .share: .select, .options: .start,
-    ])
+    ], commands: [.r3: .saveState, .l3: .loadState])
+
+    func command(for button: PadButton) -> PadCommand? {
+        if assignments[button] != nil { return commands[button] }
+        return ButtonMapping.standard.commands[button]
+    }
 
     func function(for button: PadButton) -> ControllerBridge.Pad? {
+        if command(for: button) != nil { return nil }
         if let f = assignments[button] { return f }
         return ButtonMapping.standard.assignments[button] ?? nil
     }
@@ -96,18 +124,36 @@ struct ButtonMapping: Equatable {
     // Forma salvata su disco: nome tasto → id RetroPad (-1 = nessuna funzione).
     var stored: [String: Int] {
         var d: [String: Int] = [:]
-        for b in PadButton.remappable { d["\(b)"] = function(for: b)?.rawValue ?? -1 }
+        for b in PadButton.remappable { d["\(b)"] = command(for: b)?.code ?? function(for: b)?.rawValue ?? -1 }
         return d
     }
 
-    init(assignments: [PadButton: ControllerBridge.Pad?]) { self.assignments = assignments }
+    init(assignments: [PadButton: ControllerBridge.Pad?], commands: [PadButton: PadCommand] = [:]) {
+        self.assignments = assignments
+        self.commands = commands
+    }
 
     init(stored: [String: Int]) {
         var a: [PadButton: ControllerBridge.Pad?] = [:]
+        var c: [PadButton: PadCommand] = [:]
         for b in PadButton.remappable {
-            if let v = stored["\(b)"] { a[b] = v < 0 ? .some(nil) : ControllerBridge.Pad(rawValue: v) }
+            guard let v = stored["\(b)"] else { continue }
+            if let cmd = PadCommand(code: v) { c[b] = cmd; a[b] = .some(nil) }
+            else { a[b] = v < 0 ? .some(nil) : ControllerBridge.Pad(rawValue: v) }
         }
         assignments = a
+        commands = c
+    }
+
+    /// Assegna una funzione RetroPad (o nessuna) togliendo un eventuale comando.
+    mutating func assign(_ pad: ControllerBridge.Pad?, to b: PadButton) {
+        assignments[b] = .some(pad)
+        commands[b] = nil
+    }
+
+    mutating func assign(_ cmd: PadCommand, to b: PadButton) {
+        assignments[b] = .some(nil)
+        commands[b] = cmd
     }
 }
 

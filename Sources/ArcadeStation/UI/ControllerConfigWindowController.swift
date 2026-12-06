@@ -70,6 +70,11 @@ final class ControllerConfigWindowController: NSWindowController {
                 p.addItem(withTitle: f.functionName)
                 p.lastItem?.tag = f.rawValue
             }
+            p.menu?.addItem(.separator())
+            for c in PadCommand.allCases {
+                p.addItem(withTitle: c.title)
+                p.lastItem?.tag = c.code
+            }
             p.target = self
             p.action = #selector(assignmentChanged(_:))
             p.identifier = NSUserInterfaceItemIdentifier("\(b)")
@@ -156,7 +161,7 @@ final class ControllerConfigWindowController: NSWindowController {
 
     private func refreshRows() {
         for b in PadButton.remappable {
-            rowPopups[b]?.selectItem(withTag: mapping.function(for: b)?.rawValue ?? -1)
+            rowPopups[b]?.selectItem(withTag: mapping.command(for: b)?.code ?? mapping.function(for: b)?.rawValue ?? -1)
         }
     }
 
@@ -174,7 +179,8 @@ final class ControllerConfigWindowController: NSWindowController {
         guard let raw = sender.identifier?.rawValue,
               let b = PadButton.remappable.first(where: { "\($0)" == raw }) else { return }
         let tag = sender.selectedTag()
-        mapping.assignments[b] = tag < 0 ? .some(nil) : ControllerBridge.Pad(rawValue: tag)
+        if let cmd = PadCommand(code: tag) { mapping.assign(cmd, to: b) }
+        else { mapping.assign(tag < 0 ? nil : ControllerBridge.Pad(rawValue: tag), to: b) }
         store()
     }
 
@@ -212,7 +218,7 @@ final class ControllerConfigWindowController: NSWindowController {
         } else {
             liveLabel.stringValue = pressed.map { b -> String in
                 guard PadButton.remappable.contains(b) else { return b.displayName }
-                return "\(b.displayName) → \(mapping.function(for: b)?.functionName ?? "nessuna funzione")"
+                return "\(b.displayName) → \(mapping.command(for: b)?.title ?? mapping.function(for: b)?.functionName ?? "nessuna funzione")"
             }.joined(separator: "   ·   ")
         }
     }

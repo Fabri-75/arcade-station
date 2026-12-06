@@ -63,6 +63,23 @@ final class ControllerSettingsTests: XCTestCase {
         XCTAssertEqual(r.forward, 0)
     }
 
+    func testR3SavesAndL3LoadsByDefault() {
+        let m = ButtonMapping.standard
+        XCTAssertEqual(m.command(for: .r3), .saveState)
+        XCTAssertEqual(m.command(for: .l3), .loadState)
+        XCTAssertEqual(m.retroState(physical: PadButton.r3.bit), 0)   // non arriva al gioco
+        var custom = m
+        custom.assign(.saveState, to: .triangle)
+        custom.assign(.x, to: .r3)
+        let back = ButtonMapping(stored: custom.stored)
+        XCTAssertEqual(back.command(for: .triangle), .saveState)
+        XCTAssertNil(back.command(for: .r3))
+        XCTAssertEqual(back.retroState(physical: PadButton.r3.bit), 1 << 9)
+        // profilo salvato da una versione precedente (L3/R3 come tasti normali)
+        let old = ButtonMapping(stored: ["l3": 14, "r3": 15])
+        XCTAssertNil(old.command(for: .r3))
+    }
+
     func testStandardMapping() {
         let m = ButtonMapping.standard
         let s = m.retroState(physical: PadButton.cross.bit | PadButton.share.bit | PadButton.left.bit)
