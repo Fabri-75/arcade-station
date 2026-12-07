@@ -125,11 +125,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         library.clearPreviewCatalog()
     }
 
+    @objc func removeSelectedGame(_ sender: Any?) {
+        mainWindowController?.libraryViewController.removeSelectedGame()
+    }
+
+    @objc func unhideGames(_ sender: Any?) {
+        let n = library.hiddenCount
+        let a = NSAlert()
+        if n == 0 {
+            a.messageText = "Nessun gioco nascosto"
+            a.informativeText = "Tutti i giochi trovati nelle cartelle sono già nella collezione."
+            a.runModal(); return
+        }
+        a.messageText = "Rimettere nella collezione \(n) \(n == 1 ? "gioco nascosto" : "giochi nascosti")?"
+        a.informativeText = "La libreria verrà aggiornata con una nuova scansione delle cartelle."
+        a.addButton(withTitle: "Mostra di nuovo")
+        a.addButton(withTitle: "Annulla")
+        if a.runModal() == .alertFirstButtonReturn { library.unhideAll() }
+    }
+
     @objc func focusSearch(_ sender: Any?) {
         mainWindowController?.libraryViewController.focusSearch()
     }
 
     @objc func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(removeSelectedGame(_:)) {
+            return mainWindowController?.libraryViewController.selectedGame != nil
+        }
         if item.action == #selector(chooseQuitCombo(_:)) {
             item.state = item.tag == ControllerSettings.quitCombo.rawValue ? .on : .off
         }

@@ -8,6 +8,7 @@ struct UserData: Codable {
     var playSeconds: [String: Double]? = [:]
     var romFolders: [String] = []
     var emulatorOverride: [String: String]? = [:]   // id gioco → emulatore scelto a mano
+    var hidden: Set<String>? = []                   // giochi tolti dalla collezione (i file restano)
 }
 
 /// Sorgente unica di verità per libreria, preferiti e cronologia.
@@ -30,7 +31,8 @@ final class LibraryStore {
 
     func load() {
         user = JSONStorage.load(UserData.self, from: AppPaths.userDataFile) ?? UserData()
-        games = applyOverrides(JSONStorage.load([Game].self, from: AppPaths.libraryFile) ?? [])
+        let hidden = user.hidden ?? []
+        games = applyOverrides((JSONStorage.load([Game].self, from: AppPaths.libraryFile) ?? []).filter { !hidden.contains($0.id) })
         lastReport = JSONStorage.load(ScanReport.self, from: AppPaths.scanReportFile)
         notify()
     }
@@ -188,7 +190,64 @@ final class LibraryStore {
     }
 
     func replaceGames(_ newGames: [Game]) {
-        games = applyOverrides(newGames).sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        let hidden = user.hidden ?? []
+        games = applyOverrides(newGames.filter { !hidden.contains($0.id) }).sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        changed()
+    }
+
+    // MARK: Rimozione dalla collezione
+
+    var hiddenCount: Int { user.hidden?.count ?? 0 }
+
+    /// Toglie il gioco dalla collezione senza toccare i file (si può annullare con "Mostra giochi nascosti").
+    func hide(_ game: Game) {
+        var h = user.hidden ?? []
+        h.insert(game.id)
+        user.hidden = h
+        forget(game)
+        AppLog.write("Gioco nascosto dalla collezione: \(game.title) [\(game.id)]")
+    }
+
+    /// Rimette nella collezione tutti i giochi nascosti (con una nuova scansione).
+    func unhideAll() {
+        user.hidden = []
+        changed()
+        rescan()
+    }
+
+    /// File del gioco: il file principale, le tracce citate nel .cue, i dischi di una playlist .m3u.
+    static func files(of game: Game) -> [URL] {
+        guard let path = game.romPath else { return [] }
+        let main = URL(fileURLWithPath: path)
+        func withTracks(_ url: URL) -> [URL] {
+            guard url.pathExtension.lowercased() == "cue", let t = try? String(contentsOf: url, encoding: .utf8) else { return [url] }
+            return [url] + RomScanner.cueFiles(t).map { url.deletingLastPathComponent().appendingPathComponent($0) }
+        }
+        if main.pathExtension.lowercased() == "m3u", let t = try? String(contentsOf: main, encoding: .utf8) {
+            let discs = RomScanner.m3uEntries(t).map { URL(fileURLWithPath: $0, relativeTo: main.deletingLastPathComponent()).standardizedFileURL }
+            return [main] + discs.flatMap(withTracks)
+        }
+        return withTracks(main)
+    }
+
+    /// Sposta nel Cestino i file del gioco (recuperabili dal Cestino) e lo toglie dalla collezione.
+    @discardableResult
+    func moveToTrash(_ game: Game) -> (trashed: [String], failed: [String]) {
+        var trashed: [String] = [], failed: [String] = []
+        let fm = FileManager.default
+        for url in LibraryStore.files(of: game) where fm.fileExists(atPath: url.path) {
+            do { try fm.trashItem(at: url, resultingItemURL: nil); trashed.append(url.lastPathComponent) }
+            catch { failed.append(url.lastPathComponent) }
+        }
+        AppLog.write("Gioco spostato nel Cestino: \(game.title) · file: \(trashed.joined(separator: ", "))\(failed.isEmpty ? "" : " · non spostati: " + failed.joined(separator: ", "))")
+        if failed.isEmpty { forget(game) } else { hide(game) }
+        return (trashed, failed)
+    }
+
+    private func forget(_ game: Game) {
+        user.favorites.remove(game.id)
+        user.recent.removeAll { $0 == game.id }
+        games.removeAll { $0.id == game.id }
         changed()
     }
 

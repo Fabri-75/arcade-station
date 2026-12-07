@@ -239,4 +239,23 @@ final class RomScannerTests: XCTestCase {
         XCTAssertEqual(result.report.consoleBios?.count, 1)
         XCTAssertEqual(RomScanner.discNumber("FF (Europe) (Disc 3)")?.disc, 3)
     }
+
+    func testFilesOfGameForRemoval() throws {
+        let cue = dir.appendingPathComponent("Game (Disc 1).cue")
+        try Data("FILE \"Game (Track 1).bin\" BINARY\nFILE \"Game (Track 2).bin\" BINARY\n".utf8).write(to: cue)
+        let cue2 = dir.appendingPathComponent("Game (Disc 2).cue")
+        try Data("FILE \"Game2.bin\" BINARY\n".utf8).write(to: cue2)
+        let m3u = dir.appendingPathComponent("Game.m3u")
+        try Data("Game (Disc 1).cue\nGame (Disc 2).cue\n".utf8).write(to: m3u)
+        func g(_ url: URL) -> Game {
+            Game(id: "ps1:" + url.path, title: "G", year: nil, manufacturer: nil, genre: .classic, summary: "",
+                 emulator: .pcsx, status: .ok, romPath: url.path, coverPath: nil, platform: .ps1)
+        }
+        XCTAssertEqual(LibraryStore.files(of: g(cue)).map { $0.lastPathComponent },
+                       ["Game (Disc 1).cue", "Game (Track 1).bin", "Game (Track 2).bin"])
+        XCTAssertEqual(LibraryStore.files(of: g(m3u)).map { $0.lastPathComponent },
+                       ["Game.m3u", "Game (Disc 1).cue", "Game (Track 1).bin", "Game (Track 2).bin", "Game (Disc 2).cue", "Game2.bin"])
+        let nes = dir.appendingPathComponent("x.nes")
+        XCTAssertEqual(LibraryStore.files(of: g(nes)), [nes])
+    }
 }

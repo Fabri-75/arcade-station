@@ -27,6 +27,9 @@ enum MainMenuBuilder {
         libMenu.addItem(withTitle: "Aggiorna libreria", action: #selector(AppDelegate.rescanLibrary(_:)), keyEquivalent: "r")
         libMenu.addItem(withTitle: "Scarica giochi gratuiti (mamedev.org)…", action: #selector(AppDelegate.downloadFreeGames(_:)), keyEquivalent: "")
         libMenu.addItem(withTitle: "Cerca", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "f")
+        libMenu.addItem(.separator())
+        libMenu.addItem(withTitle: "Rimuovi il gioco selezionato… (tasto Cancella)", action: #selector(AppDelegate.removeSelectedGame(_:)), keyEquivalent: "")
+        libMenu.addItem(withTitle: "Mostra di nuovo i giochi nascosti", action: #selector(AppDelegate.unhideGames(_:)), keyEquivalent: "")
         libItem.submenu = libMenu
         main.addItem(libItem)
 

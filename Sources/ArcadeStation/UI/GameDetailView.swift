@@ -6,6 +6,7 @@ protocol GameDetailViewDelegate: AnyObject {
     func detailViewDidRequestControls(_ game: Game)
     func detailViewDidRequestSaves(_ game: Game)
     func detailViewDidChooseEmulator(_ game: Game, _ kind: EmulatorKind?)
+    func detailViewDidRequestRemove(_ game: Game)
 }
 
 /// Scheda laterale del gioco selezionato: copertina, dati, descrizione, GIOCA.
@@ -41,6 +42,9 @@ final class GameDetailView: NSView {
     private lazy var favoriteButton = NeonButton(title: "☆ PREFERITO", color: Theme.neonYellow, fontSize: 11,
                                                  target: self, action: #selector(toggleFavorite))
 
+    private lazy var removeButton = NeonButton(title: "🗑 RIMUOVI DALLA COLLEZIONE", color: Theme.neonPink, fontSize: 10,
+                                               target: self, action: #selector(remove))
+
     private lazy var secondaryRow: NSStackView = {
         let row = NSStackView(views: [favoriteButton, controlsButton, savesButton])
         row.orientation = .horizontal
@@ -70,7 +74,7 @@ final class GameDetailView: NSView {
         content.alignment = .leading
         content.spacing = 10
         content.translatesAutoresizingMaskIntoConstraints = false
-        for v in [cover, titleLabel, metaLabel, statusLabel, emulatorRow, summaryLabel, playButton, secondaryRow] as [NSView] {
+        for v in [cover, titleLabel, metaLabel, statusLabel, emulatorRow, summaryLabel, playButton, secondaryRow, removeButton] as [NSView] {
             content.addArrangedSubview(v)
         }
         content.setCustomSpacing(18, after: summaryLabel)
@@ -91,6 +95,8 @@ final class GameDetailView: NSView {
             favoriteButton.heightAnchor.constraint(equalToConstant: 30),
             controlsButton.heightAnchor.constraint(equalToConstant: 30),
             savesButton.heightAnchor.constraint(equalToConstant: 30),
+            removeButton.widthAnchor.constraint(equalTo: content.widthAnchor),
+            removeButton.heightAnchor.constraint(equalToConstant: 24),
         ])
         show(nil, favorite: false)
     }
@@ -160,6 +166,7 @@ final class GameDetailView: NSView {
         delegate?.detailViewDidChooseEmulator(g, raw.flatMap(EmulatorKind.init(rawValue:)))
     }
 
+    @objc private func remove() { if let g = game { delegate?.detailViewDidRequestRemove(g) } }
     @objc private func saves() { if let g = game { delegate?.detailViewDidRequestSaves(g) } }
     @objc private func controls() { if let g = game { delegate?.detailViewDidRequestControls(g) } }
     @objc private func toggleFavorite() { if let g = game { delegate?.detailViewDidToggleFavorite(g) } }

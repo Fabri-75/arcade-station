@@ -255,6 +255,16 @@ final class LibraryViewController: NSViewController {
         collectionView.allowsMultipleSelection = false
         collectionView.backgroundColors = [.clear]
         collectionView.onActivate = { [weak self] in self?.playSelected() }
+        collectionView.onDelete = { [weak self] in self?.removeSelectedGame() }
+        collectionView.onContextMenu = { [weak self] ip in
+            guard let self = self else { return nil }
+            self.collectionView.selectionIndexPaths = [ip]
+            self.collectionView(self.collectionView, didSelectItemsAt: [ip])
+            let m = NSMenu()
+            m.addItem(withTitle: "▶ Gioca", action: #selector(self.playSelectedAction), keyEquivalent: "").target = self
+            m.addItem(withTitle: "🗑 Rimuovi dalla collezione…", action: #selector(self.removeSelectedGame), keyEquivalent: "").target = self
+            return m
+        }
 
         scrollView.documentView = collectionView
         scrollView.drawsBackground = false
@@ -476,6 +486,8 @@ final class LibraryViewController: NSViewController {
 
     // MARK: Avvio
 
+    @objc func playSelectedAction() { playSelected() }
+
     private func playSelected() {
         guard let game = detailView.game else { return }
         detailViewDidRequestPlay(game)
@@ -513,6 +525,49 @@ extension LibraryViewController: NSCollectionViewDataSource, NSCollectionViewDel
 
 extension LibraryViewController: GameDetailViewDelegate {
     func detailViewDidRequestPlay(_ game: Game) { play(game, entrySlot: nil) }
+
+    /// Rimozione dalla collezione: nascondere (i file restano) oppure spostare i file nel Cestino.
+    func detailViewDidRequestRemove(_ game: Game) {
+        guard let window = view.window, !launcher.isRunning else { return }
+        let files = LibraryStore.files(of: game).filter { FileManager.default.fileExists(atPath: $0.path) }
+        let alert = NSAlert()
+        alert.messageText = "Rimuovere \(game.title) dalla collezione?"
+        var info = "• NASCONDI: il gioco sparisce dalla libreria, il file resta dov'è. "
+            + "Puoi farlo ricomparire dal menu Libreria → Mostra di nuovo i giochi nascosti.\n\n"
+            + "• SPOSTA NEL CESTINO: anche il file del gioco va nel Cestino del Mac (si può recuperare finché non svuoti il Cestino)."
+        if !files.isEmpty {
+            info += "\n\nFile: " + files.prefix(6).map { $0.lastPathComponent }.joined(separator: ", ") + (files.count > 6 ? "…" : "")
+        }
+        if game.system == .arcade {
+            info += "\n\nAttenzione: alcuni giochi arcade (versioni alternative) usano i file di questo gioco; nel dubbio scegli NASCONDI."
+        }
+        alert.informativeText = info
+        alert.addButton(withTitle: "Nascondi")
+        alert.addButton(withTitle: "Sposta nel Cestino")
+        alert.addButton(withTitle: "Annulla")
+        if files.isEmpty { alert.buttons[1].isEnabled = false }
+        alert.beginSheetModal(for: window) { [weak self] r in
+            guard let self = self else { return }
+            switch r {
+            case .alertFirstButtonReturn:
+                self.library.hide(game)
+            case .alertSecondButtonReturn:
+                let result = self.library.moveToTrash(game)
+                if !result.failed.isEmpty {
+                    let a = NSAlert()
+                    a.messageText = "Alcuni file non sono stati spostati nel Cestino"
+                    a.informativeText = result.failed.joined(separator: "\n") + "\n\nIl gioco è stato comunque nascosto dalla collezione."
+                    a.beginSheetModal(for: window, completionHandler: nil)
+                }
+            default: break
+            }
+        }
+    }
+
+    /// Rimuove il gioco selezionato (tasto Cancella, menu Libreria o clic destro).
+    @objc func removeSelectedGame() {
+        if let g = selectedGame { detailViewDidRequestRemove(g) }
+    }
 
     func detailViewDidRequestSaves(_ game: Game) {
         (NSApp.delegate as? AppDelegate)?.openSaveBrowser(for: game) { [weak self] g, slot in
@@ -594,9 +649,19 @@ extension LibraryViewController: GameDetailViewDelegate {
 /// Collection view che avvia il gioco con Invio o doppio clic.
 final class GameCollectionView: NSCollectionView {
     var onActivate: (() -> Void)?
+    var onDelete: (() -> Void)?
+    var onContextMenu: ((IndexPath) -> NSMenu?)?
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 36 || event.keyCode == 76 { onActivate?() } else { super.keyDown(with: event) }
+        if event.keyCode == 36 || event.keyCode == 76 { onActivate?() }
+        else if event.keyCode == 51 || event.keyCode == 117 { onDelete?() }   // Cancella / Canc
+        else { super.keyDown(with: event) }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let p = convert(event.locationInWindow, from: nil)
+        guard let ip = indexPathForItem(at: p) else { return nil }
+        return onContextMenu?(ip)
     }
 
     override func mouseDown(with event: NSEvent) {
