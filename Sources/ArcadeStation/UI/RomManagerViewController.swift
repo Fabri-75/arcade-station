@@ -160,13 +160,21 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
         for b in r.bios {
             line("\(b.present ? "✔" : "✖") \(b.name).zip — \(b.title) (serve a \(b.neededBy) giochi)", b.present ? Theme.neonGreen : Theme.warning)
         }
+        if library.games.contains(where: { $0.system == .ps1 }) {
+            if let found = r.consoleBios, !found.isEmpty {
+                line("✔ BIOS PlayStation: \(found.map { ($0 as NSString).lastPathComponent }.joined(separator: ", "))", Theme.neonGreen)
+            } else {
+                line("PlayStation: nessun BIOS trovato, si usa quello interno dell'emulatore (va bene per quasi tutti i giochi). "
+                     + "Se possiedi un BIOS originale (es. scph5502.bin) mettilo in una cartella delle ROM.", Theme.textSecondary)
+            }
+        }
         line("")
 
         let attention = library.gamesNeedingAttention
         heading("GIOCHI DA SISTEMARE (\(attention.count))")
         if attention.isEmpty { line("Nessuno: tutti i giochi riconosciuti sono completi.", Theme.textSecondary) }
         for g in attention.prefix(150) {
-            var s = "• \(g.title) [\(g.setName ?? "")] — \(g.status.displayName)"
+            var s = "• \(g.title) [\(g.setName ?? g.system.displayName)] — \(g.status.displayName)"
             if let bios = g.requiredBios, g.status == .missingBios { s += ": serve \(bios).zip" }
             if let m = g.missingFiles, g.status == .incomplete { s += ": mancano \(m.count) file (\(m.prefix(3).joined(separator: ", "))\(m.count > 3 ? "…" : ""))" }
             line(s, Theme.warning)
@@ -175,7 +183,7 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
 
         heading("FILE NON RICONOSCIUTI (\(r.unrecognized.count))")
         if r.unrecognized.isEmpty { line("Nessuno.", Theme.textSecondary) }
-        else { line("Non corrispondono a nessun gioco FinalBurn Neo, MAME 2003-Plus o Commodore 64 conosciuto.", Theme.textSecondary) }
+        else { line("Non corrispondono a nessun gioco arcade, Commodore 64 o console riconosciuto.", Theme.textSecondary) }
         for f in r.unrecognized { line("• " + f, Theme.textSecondary) }
         return out
     }
@@ -184,6 +192,10 @@ final class RomManagerViewController: NSViewController, NSTableViewDataSource, N
     Come funziona
     • Aggiungi una o più cartelle con i tuoi giochi: archivi .zip/.7z arcade (set FinalBurn Neo o MAME 2003-Plus) \
     e giochi Commodore 64 (.d64, .t64, .prg, .crt, .tap, anche dentro .zip).
+    • Console: PlayStation (.cue con i suoi .bin, .chd, .pbp, .m3u per più dischi), \
+    NES (.nes), Super Nintendo (.sfc, .smc), Nintendo 64 (.n64, .z64, .v64), Game Boy (.gb, .gbc, .gba), \
+    Nintendo DS (.nds), Sega Master System (.sms), Mega Drive (.md, .gen, .smd), Game Gear (.gg). \
+    Le cartucce possono stare anche dentro un .zip.
     • Premi SCANSIONA ORA: ARCADE STATION riconosce i giochi, controlla che i file siano completi e se manca un BIOS \
     (es. neogeo.zip va messo nella stessa cartella dei giochi Neo Geo).
     • IMPORTA ROM copia i file scelti nella prima cartella della lista, senza mai sovrascrivere.

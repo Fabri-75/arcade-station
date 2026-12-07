@@ -10,7 +10,11 @@ enum RomImporter {
         var failed: [String] = []
     }
 
-    static var allowedExtensions: Set<String> { RomScanner.archiveExtensions.union(RomScanner.c64Extensions) }
+    static var allowedExtensions: Set<String> {
+        RomScanner.archiveExtensions.union(RomScanner.c64Extensions)
+            .union(Platform.byExtension.keys)
+            .union(["bin", "img", "iso", "sub", "sbi"])   // tracce dei dischi PlayStation e BIOS
+    }
 
     static func importFiles(_ urls: [URL], into folder: URL) -> Result {
         var result = Result()

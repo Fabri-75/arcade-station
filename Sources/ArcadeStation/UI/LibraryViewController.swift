@@ -24,7 +24,7 @@ final class LibraryViewController: NSViewController {
 
     private var section: Section = .all
     private var genre: Genre?
-    private var platform: Platform?
+    private var platform: PlatformGroup?
     private var searchText = ""
     private var visibleGames: [Game] = []
 
@@ -39,6 +39,7 @@ final class LibraryViewController: NSViewController {
     private var sectionButtons: [Section: NeonButton] = [:]
     private var genreButtons: [NeonButton] = []    // indice 0 = tutti i generi
     private var platformButtons: [NeonButton] = []  // tag -1 = tutti
+    private var discButton = NeonButton(title: "", color: Theme.neonYellow, fontSize: 12, target: nil, action: nil)
     private let scanLabel = Theme.label("", font: Theme.display(11), color: Theme.neonYellow)
     private var romManagerWindow: NSWindow?
     private var observer: NSObjectProtocol?
@@ -115,11 +116,13 @@ final class LibraryViewController: NSViewController {
             b.widthAnchor.constraint(equalToConstant: 150).isActive = true
             return b
         }
+        discButton = small("💿 CAMBIA DISCO", Theme.neonYellow, #selector(nextDisc))
         let controls = NSStackView(views: [
             small("⏸ PAUSA", Theme.neonYellow, #selector(pauseGame)),
             small("💾 SALVA STATO", Theme.neonGreen, #selector(saveState)),
             small("↺ CARICA STATO", Theme.neonCyan, #selector(loadState)),
             small("📷 SCREENSHOT", Theme.neonCyan, #selector(takeScreenshot)),
+            discButton,
         ])
         controls.spacing = 10
         stop.heightAnchor.constraint(equalToConstant: 40).isActive = true
@@ -144,10 +147,11 @@ final class LibraryViewController: NSViewController {
     private func updatePlayingOverlay() {
         if let g = launcher.running {
             playingLabel.stringValue = "▶ IN GIOCO: \(g.title.uppercased())"
+            discButton.isHidden = !(g.system == .ps1 && (g.romPath ?? "").lowercased().hasSuffix(".m3u"))
             playingHint.stringValue = "Premi Esc per uscire dal gioco e tornare qui.\n"
                 + "Tastiera: frecce = movimento · X / Z = pulsanti · Invio = Start · Maiusc destro = Gettone\n"
                 + "P = pausa · F2 / F4 = salva / carica stato · F8 = screenshot · F1 = menu\n"
-                + "Controller: OPTIONS + SHARE (1 s) = esci · SHARE + R1 / L1 = salva / carica · SHARE + ▢ = screenshot · SHARE + △ = pausa"
+                + "Controller: OPTIONS + SHARE (1 s) = esci · R3 / L3 = salva / carica stato · SHARE + ▢ = screenshot · SHARE + △ = pausa"
             playingOverlay.isHidden = false
         } else {
             playingOverlay.isHidden = true
@@ -159,6 +163,13 @@ final class LibraryViewController: NSViewController {
     @objc private func saveState() { ControllerBridge.saveRequests += 1; RetroArchCommand.send("SAVE_STATE") }
     @objc private func loadState() { RetroArchCommand.send("LOAD_STATE") }
     @objc private func takeScreenshot() { RetroArchCommand.send("SCREENSHOT") }
+    /// Giochi su più dischi: apre il vassoio, passa al disco successivo e lo richiude.
+    @objc private func nextDisc() {
+        AppLog.write("Cambio disco richiesto")
+        RetroArchCommand.send("DISK_EJECT_TOGGLE")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { RetroArchCommand.send("DISK_NEXT") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { RetroArchCommand.send("DISK_EJECT_TOGGLE") }
+    }
 
     private func buildHeader() -> NSView {
         let header = NSView()
@@ -270,11 +281,19 @@ final class LibraryViewController: NSViewController {
         let platforms = NSStackView()
         platforms.spacing = 8
         platforms.translatesAutoresizingMaskIntoConstraints = false
-        let allP = NeonButton(title: "TUTTI I SISTEMI", color: Theme.neonCyan, fontSize: 11, target: self, action: #selector(platformTapped(_:)))
+        let allP = NeonButton(title: "TUTTI", color: Theme.neonCyan, fontSize: 11, target: self, action: #selector(platformTapped(_:)))
         allP.tag = -1
         platformButtons.append(allP)
-        for (i, p) in Platform.allCases.enumerated() {
-            let b = NeonButton(title: p.displayName.uppercased(), color: p == .c64 ? Theme.neonYellow : Theme.neonCyan,
+        for (i, p) in PlatformGroup.allCases.enumerated() {
+            let color: NSColor
+            switch p {
+            case .c64: color = Theme.neonYellow
+            case .playstation: color = Theme.neonCyan
+            case .nintendo: color = Theme.neonPink
+            case .sega: color = Theme.neonGreen
+            case .arcade: color = Theme.neonCyan
+            }
+            let b = NeonButton(title: p.displayName.uppercased(), color: color,
                                fontSize: 11, target: self, action: #selector(platformTapped(_:)))
             b.tag = i
             platformButtons.append(b)
@@ -337,7 +356,7 @@ final class LibraryViewController: NSViewController {
         case .attention: list = library.gamesNeedingAttention
         }
         if let g = genre { list = list.filter { $0.genre == g } }
-        if let p = platform { list = list.filter { $0.system == p } }
+        if let p = platform { list = list.filter { $0.system.group == p } }
         let query = searchText.trimmingCharacters(in: .whitespaces)
         if !query.isEmpty {
             list = list.filter {
@@ -366,7 +385,7 @@ final class LibraryViewController: NSViewController {
             b.isActive = (b.tag == -1 && genre == nil) || (genre != nil && b.tag == Genre.allCases.firstIndex(of: genre!))
         }
         for b in platformButtons {
-            b.isActive = (b.tag == -1 && platform == nil) || (platform != nil && b.tag == Platform.allCases.firstIndex(of: platform!))
+            b.isActive = (b.tag == -1 && platform == nil) || (platform != nil && b.tag == PlatformGroup.allCases.firstIndex(of: platform!))
         }
         countLabel.stringValue = "\(visibleGames.count) GIOCHI"
 
@@ -408,7 +427,7 @@ final class LibraryViewController: NSViewController {
     }
 
     @objc private func platformTapped(_ sender: NeonButton) {
-        platform = sender.tag >= 0 ? Platform.allCases[sender.tag] : nil
+        platform = sender.tag >= 0 ? PlatformGroup.allCases[sender.tag] : nil
         reload(keepSelection: true)
     }
 

@@ -18,6 +18,8 @@ struct ScanReport: Codable {
     var bios: [BiosInfo] = []
     var unrecognized: [String] = []   // nomi file non riconosciuti (max 200)
     var errors: [String] = []
+    /// BIOS PlayStation trovati nelle cartelle (percorsi), copiati nella cartella di sistema dell'emulatore.
+    var consoleBios: [String]? = nil
 }
 
 /// Scansione delle cartelle: riconosce set arcade (FBNeo / MAME 2003-Plus) e giochi C64,
@@ -26,6 +28,14 @@ final class RomScanner {
     static let c64Extensions: Set<String> = ["d64", "t64", "prg", "crt", "tap", "g64", "d71", "d81", "p00", "x64", "nib"]
     static let archiveExtensions: Set<String> = ["zip", "7z"]
     static let maxC64FileSize: UInt64 = 8 * 1024 * 1024
+    /// File che accompagnano i giochi (tracce dei dischi, salvataggi…): non sono giochi, non si segnalano.
+    static let companionExtensions: Set<String> = ["md", "bin", "img", "iso", "sub", "sbi", "ecm", "mdf", "ccd", "srm", "sav", "state",
+                                                   "txt", "nfo", "dat", "ini", "jpg", "png", "pdf", "cfg", "xml", "md5", "sfv"]
+    /// BIOS della PlayStation riconosciuti (facoltativi: senza, PCSX ReARMed usa il suo BIOS interno).
+    static let ps1BiosNames: Set<String> = ["scph5500.bin", "scph5501.bin", "scph5502.bin", "scph1001.bin", "scph7001.bin",
+                                            "scph101.bin", "scph7502.bin", "psxonpsp660.bin"]
+    /// Cartella delle playlist .m3u create per i giochi su più dischi.
+    static var playlistDirectory: URL = AppPaths.supportDirectory.appendingPathComponent("Playlist", isDirectory: true)
 
     private let catalog: GameCatalog
     private let fileManager = FileManager.default
@@ -55,13 +65,19 @@ final class RomScanner {
         var archives: [String: URL] = [:]
         var zipContents: [String: [ZipDirectory.Entry]] = [:]
         var c64Candidates: [URL] = []
+        var consoleCandidates: [(URL, Platform)] = []
+        var biosFound: [URL] = []
         var unrecognized: [String] = []
 
         for (i, url) in files.enumerated() {
             if i % 50 == 0 { progress?(0.6 * Double(i) / Double(max(files.count, 1)), url.lastPathComponent) }
             let ext = url.pathExtension.lowercased()
             let stem = url.deletingPathExtension().lastPathComponent.lowercased()
-            if RomScanner.archiveExtensions.contains(ext) {
+            if RomScanner.ps1BiosNames.contains(url.lastPathComponent.lowercased()) {
+                biosFound.append(url)
+            } else if let p = Platform.byExtension[ext], ext != "md" || RomScanner.looksLikeMegaDrive(url) {
+                consoleCandidates.append((url, p))
+            } else if RomScanner.archiveExtensions.contains(ext) {
                 if catalog.isKnownArcadeSet(stem) {
                     if archives[stem] == nil {
                         archives[stem] = url
@@ -70,12 +86,15 @@ final class RomScanner {
                 } else if ext == "zip", let entries = try? ZipDirectory(url: url).entries,
                           entries.contains(where: { RomScanner.c64Extensions.contains(($0.name as NSString).pathExtension.lowercased()) }) {
                     c64Candidates.append(url)
+                } else if ext == "zip", let entries = try? ZipDirectory(url: url).entries,
+                          let p = RomScanner.cartridgePlatform(in: entries.map { $0.name }) {
+                    consoleCandidates.append((url, p))
                 } else {
                     unrecognized.append(url.lastPathComponent)
                 }
             } else if RomScanner.c64Extensions.contains(ext) {
                 c64Candidates.append(url)
-            } else if !["txt", "nfo", "dat", "ini", "jpg", "png", "pdf", "cfg", "xml", "md"].contains(ext) {
+            } else if !RomScanner.companionExtensions.contains(ext) {
                 unrecognized.append(url.lastPathComponent)
             }
         }
@@ -98,7 +117,11 @@ final class RomScanner {
             games.append(makeC64Game(url: url))
         }
 
-        // 5. Rapporto.
+        // 5. Console (PlayStation, Nintendo, Sega).
+        games += makeConsoleGames(consoleCandidates)
+        if !biosFound.isEmpty { report.consoleBios = biosFound.map { $0.path } }
+
+        // 6. Rapporto.
         for g in games {
             switch g.status {
             case .ok: report.playable += 1
@@ -240,5 +263,116 @@ final class RomScanner {
         }
         name = name.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
         return (name.isEmpty ? raw : name, variant)
+    }
+
+    // MARK: - Console
+
+    /// Console della cartuccia contenuta in uno ZIP (i dischi PlayStation non si leggono da ZIP).
+    static func cartridgePlatform(in names: [String]) -> Platform? {
+        for n in names {
+            if let p = Platform.byExtension[(n as NSString).pathExtension.lowercased()], p != .ps1 { return p }
+        }
+        return nil
+    }
+
+    /// I file .md possono essere anche testi Markdown: una ROM Mega Drive ha "SEGA" all'indirizzo 0x100.
+    static func looksLikeMegaDrive(_ url: URL) -> Bool {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { h.closeFile() }
+        let d = h.readData(ofLength: 0x104)
+        return d.count == 0x104 && d.subdata(in: 0x100..<0x104) == Data("SEGA".utf8)
+    }
+
+    /// File citati in un .cue (righe FILE "nome.bin" BINARY).
+    static func cueFiles(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isNewline).compactMap { line in
+            let l = line.trimmingCharacters(in: .whitespaces)
+            guard l.uppercased().hasPrefix("FILE ") else { return nil }
+            if let a = l.firstIndex(of: "\""), let b = l[l.index(after: a)...].firstIndex(of: "\"") {
+                return String(l[l.index(after: a)..<b])
+            }
+            return l.split(separator: " ").dropFirst().first.map(String.init)
+        }
+    }
+
+    /// Righe di una playlist .m3u (file dei dischi).
+    static func m3uEntries(_ text: String) -> [String] {
+        text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+    }
+
+    /// "Final Fantasy VII (Europe) (Disc 2)" → ("Final Fantasy VII (Europe)", 2)
+    static func discNumber(_ name: String) -> (base: String, disc: Int)? {
+        guard let r = name.range(of: "\\s*\\((Disc|CD|Disco)\\s*([0-9]+)[^)]*\\)", options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let digits = name[r].filter { $0.isNumber }
+        guard let n = Int(digits) else { return nil }
+        var base = name
+        base.removeSubrange(r)
+        return (base.trimmingCharacters(in: .whitespaces), n)
+    }
+
+    private func makeConsoleGames(_ candidates: [(URL, Platform)]) -> [Game] {
+        var games: [Game] = []
+        // Dischi già elencati in una playlist .m3u: si mostra solo la playlist.
+        var inPlaylist = Set<String>()
+        for (url, p) in candidates where p == .ps1 && url.pathExtension.lowercased() == "m3u" {
+            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            for e in RomScanner.m3uEntries(text) { inPlaylist.insert(URL(fileURLWithPath: e, relativeTo: url.deletingLastPathComponent()).standardizedFileURL.path) }
+        }
+        var discGroups: [String: [(Int, URL)]] = [:]
+        for (url, p) in candidates {
+            let ext = url.pathExtension.lowercased()
+            if p == .ps1 && ext != "m3u" {
+                if inPlaylist.contains(url.standardizedFileURL.path) { continue }
+                if let d = RomScanner.discNumber(url.deletingPathExtension().lastPathComponent) {
+                    discGroups[url.deletingLastPathComponent().path + "/" + d.base, default: []].append((d.disc, url))
+                    continue
+                }
+            }
+            games.append(makeConsoleGame(url: url, platform: p))
+        }
+        // Giochi su più dischi senza playlist: ne creiamo una (la cartella delle ROM non viene toccata).
+        for (key, discs) in discGroups {
+            let sorted = discs.sorted { $0.0 < $1.0 }
+            guard sorted.count > 1 else { games.append(makeConsoleGame(url: sorted[0].1, platform: .ps1)); continue }
+            let base = (key as NSString).lastPathComponent
+            let dir = RomScanner.playlistDirectory
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let m3u = dir.appendingPathComponent(base.replacingOccurrences(of: "/", with: "-") + ".m3u")
+            let text = sorted.map { $0.1.path }.joined(separator: "\n") + "\n"
+            if (try? String(contentsOf: m3u, encoding: .utf8)) != text { try? text.write(to: m3u, atomically: true, encoding: .utf8) }
+            var g = makeConsoleGame(url: m3u, platform: .ps1)
+            g.summary += " \(sorted.count) dischi: per cambiare disco usa il pulsante CAMBIA DISCO durante il gioco."
+            games.append(g)
+        }
+        return games
+    }
+
+    private func makeConsoleGame(url: URL, platform: Platform) -> Game {
+        let emulator = platform.consoleEmulator ?? .nestopia
+        let (title, variant) = RomScanner.cleanC64Name(url.deletingPathExtension().lastPathComponent)
+        var status = RomStatus.ok
+        var missing: [String]?
+        if url.pathExtension.lowercased() == "cue", let text = try? String(contentsOf: url, encoding: .utf8) {
+            let absent = RomScanner.cueFiles(text).filter {
+                !FileManager.default.fileExists(atPath: url.deletingLastPathComponent().appendingPathComponent($0).path)
+            }
+            if !absent.isEmpty { status = .incomplete; missing = Array(absent.prefix(20)) }
+        }
+        var g = Game(id: platform.rawValue + ":" + url.path, title: title, variant: variant, year: nil, manufacturer: nil,
+                     genre: .classic, summary: "Gioco per \(platform.displayName) · emulatore \(emulator.displayName).",
+                     emulator: emulator, status: status, romPath: url.path, coverPath: nil, platform: platform)
+        g.missingFiles = missing
+        return g
+    }
+
+    /// Copia i BIOS PlayStation trovati nella cartella di sistema dell'emulatore (se non ci sono già).
+    static func installConsoleBios(_ paths: [String], into system: URL) {
+        let fm = FileManager.default
+        for p in paths {
+            let dest = system.appendingPathComponent((p as NSString).lastPathComponent.lowercased())
+            guard !fm.fileExists(atPath: dest.path) else { continue }
+            do { try fm.copyItem(atPath: p, toPath: dest.path); AppLog.write("BIOS PlayStation copiato: \(dest.lastPathComponent)") }
+            catch { AppLog.write("BIOS PlayStation non copiato: \(error.localizedDescription)") }
+        }
     }
 }

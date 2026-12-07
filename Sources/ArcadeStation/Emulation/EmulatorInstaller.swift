@@ -26,13 +26,7 @@ enum EmulatorInstaller {
     static var assetsDirectory: URL { installDirectory.appendingPathComponent("assets", isDirectory: true) }
 
     static func coreURL(for emulator: EmulatorKind) -> URL {
-        let name: String
-        switch emulator {
-        case .fbneo: name = "fbneo_libretro.dylib"
-        case .mame:  name = "mame2003_plus_libretro.dylib"
-        case .vice:  name = "vice_x64sc_libretro.dylib"
-        }
-        return coresDirectory.appendingPathComponent(name)
+        coresDirectory.appendingPathComponent("\(emulator.coreName)_libretro.dylib")
     }
 
     private static func version(at dir: URL) -> String? {

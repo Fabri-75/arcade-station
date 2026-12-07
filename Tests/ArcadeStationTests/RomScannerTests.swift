@@ -191,4 +191,52 @@ final class RomScannerTests: XCTestCase {
         XCTAssertEqual(games.first?.system, .arcade)
         XCTAssertEqual(games.first?.emulator, .mame)
     }
+
+    func testConsoleGamesDiscsAndBios() throws {
+        RomScanner.playlistDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("as-pl-\(UUID().uuidString)", isDirectory: true)
+        let ps = dir.appendingPathComponent("PS1", isDirectory: true)
+        try FileManager.default.createDirectory(at: ps, withIntermediateDirectories: true)
+        try bytes("nes").write(to: dir.appendingPathComponent("Super Game (Europe).nes"))
+        try bytes("snes").write(to: dir.appendingPathComponent("Snes Game (USA).sfc"))
+        try makeZip("Pocket Game (Europe).zip", files: ["pocket.gba": bytes("gba")])
+        // Disco singolo completo e uno con la traccia mancante.
+        try Data("FILE \"One.bin\" BINARY\n  TRACK 01 MODE2/2352\n".utf8).write(to: ps.appendingPathComponent("One (Europe).cue"))
+        try bytes("track").write(to: ps.appendingPathComponent("One.bin"))
+        try Data("FILE \"Lost.bin\" BINARY\n".utf8).write(to: ps.appendingPathComponent("Lost.cue"))
+        // Due dischi senza playlist → playlist creata dall'app.
+        for n in 1...2 {
+            try Data("FILE \"Big (Disc \(n)).bin\" BINARY\n".utf8).write(to: ps.appendingPathComponent("Big Game (Europe) (Disc \(n)).cue"))
+            try bytes("d\(n)").write(to: ps.appendingPathComponent("Big (Disc \(n)).bin"))
+        }
+        // Playlist già presente: i suoi dischi non compaiono da soli.
+        try Data("Saga A.chd\nSaga B.chd\n".utf8).write(to: ps.appendingPathComponent("Saga.m3u"))
+        try bytes("a").write(to: ps.appendingPathComponent("Saga A.chd"))
+        try bytes("b").write(to: ps.appendingPathComponent("Saga B.chd"))
+        // .md: testo Markdown (ignorato) e ROM Mega Drive (con "SEGA" a 0x100).
+        try Data("# note".utf8).write(to: dir.appendingPathComponent("README.md"))
+        var md = Data(count: 0x200); md.replaceSubrange(0x100..<0x104, with: Data("SEGA".utf8))
+        try md.write(to: dir.appendingPathComponent("Sonic Test.md"))
+        try bytes("bios").write(to: ps.appendingPathComponent("SCPH5502.BIN"))
+
+        let result = try scan()
+        let games = result.games
+        func find(_ t: String) -> Game? { games.first { $0.title == t } }
+        XCTAssertEqual(find("Super Game")?.system, .nes)
+        XCTAssertEqual(find("Super Game")?.emulator, .nestopia)
+        XCTAssertEqual(find("Snes Game")?.emulator, .snes9x)
+        XCTAssertEqual(find("Pocket Game")?.system, .gba)
+        XCTAssertEqual(find("One")?.status, .ok)
+        XCTAssertEqual(find("Lost")?.status, .incomplete)
+        XCTAssertEqual(find("Lost")?.missingFiles, ["Lost.bin"])
+        let big = try XCTUnwrap(find("Big Game"))
+        XCTAssertTrue(big.romPath?.hasSuffix(".m3u") ?? false)
+        XCTAssertEqual(RomScanner.m3uEntries(try String(contentsOfFile: big.romPath!, encoding: .utf8)).count, 2)
+        XCTAssertEqual(games.filter { $0.system == .ps1 }.count, 4)   // One, Lost, Big Game, Saga
+        XCTAssertNotNil(find("Saga"))
+        XCTAssertEqual(find("Sonic Test")?.system, .megadrive)
+        XCTAssertFalse(games.contains { $0.title == "README" })
+        XCTAssertFalse(result.report.unrecognized.contains { $0.hasSuffix(".bin") || $0.hasSuffix(".md") })
+        XCTAssertEqual(result.report.consoleBios?.count, 1)
+        XCTAssertEqual(RomScanner.discNumber("FF (Europe) (Disc 3)")?.disc, 3)
+    }
 }

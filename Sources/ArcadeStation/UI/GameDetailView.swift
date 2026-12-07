@@ -105,7 +105,7 @@ final class GameDetailView: NSView {
         cover.game = game
         titleLabel.stringValue = game.title.uppercased()
         var meta = [game.year, game.manufacturer, game.genre.displayName].compactMap { $0 }
-        if game.system == .c64 { meta.insert("Commodore 64", at: 0) }
+        if game.system != .arcade { meta.insert(game.system.displayName, at: 0) }
         metaLabel.stringValue = meta.joined(separator: " · ")
         statusLabel.stringValue = "\(game.emulator.displayName) — \(game.status.displayName.uppercased())"
         statusLabel.textColor = game.status == .ok ? Theme.neonGreen : (game.status.isPlayable ? Theme.neonYellow : Theme.warning)

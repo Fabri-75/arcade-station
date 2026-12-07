@@ -67,6 +67,7 @@ final class LibraryStore {
                 DispatchQueue.main.async { self.scanFraction = fraction; self.postProgress(fraction, item) }
             }
             let r = result.report
+            if let bios = r.consoleBios { RomScanner.installConsoleBios(bios, into: RetroArchConfig.systemDirectory) }
             AppLog.write("Scansione \(folders.map { $0.path }): pronti=\(r.playable) incompleti=\(r.incomplete) senzaBIOS=\(r.missingBios) nonverificabili=\(r.unverified) nonriconosciuti=\(r.unrecognized.count) errori=\(r.errors)")
             DispatchQueue.main.async {
                 let preview = self.games.filter { $0.isPreview }

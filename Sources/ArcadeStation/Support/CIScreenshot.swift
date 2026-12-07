@@ -96,8 +96,9 @@ enum CIScreenshot {
     /// Avvia ogni gioco con il vero GameLauncher, per ~25 secondi, con screenshot finale di RetroArch.
     private static func playSequentially(_ games: [Game], launcher: GameLauncher, shotsDir: String, done: @escaping () -> Void) {
         guard let game = games.first else { done(); return }
-        let name = (game.setName ?? "c64-" + game.title).replacingOccurrences(of: " ", with: "_")
-        let args = ["--max-frames=1500", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
+        let isConsole = game.system.consoleEmulator != nil
+        let name = (game.setName ?? (isConsole ? "console-" + game.system.rawValue : "c64-" + game.title)).replacingOccurrences(of: " ", with: "_")
+        let args = ["--max-frames=\(isConsole ? 720 : 1500)", "--max-frames-ss", "--max-frames-ss-path=\(shotsDir)/\(name).png"]
         GameSettings.videoFilter = .none
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { RetroArchCommand.send("SAVE_STATE") }
         // Prova del ponte controller: per il C64 si "preme" il fuoco del giocatore 1 dal 12° secondo.
@@ -112,8 +113,13 @@ enum CIScreenshot {
         }
         launcher.launch(game, extraArguments: args) { outcome in
             padTimer?.invalidate()
-            print("CI partita: \(game.title) core=\(game.emulator.rawValue) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
+            print("CI partita: \(game.title) [\(game.system.rawValue)] core=\(game.emulator.rawValue) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
             let log = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
+            if isConsole {
+                let keys = ["ERROR", "Failed", "[Content]", "Saving state", "[Core] Loading", "Geometry"]
+                let lines = log.split(separator: "\n").filter { l in keys.contains { l.contains($0) } }.prefix(6).map { String($0.prefix(200)) }
+                print("CI console \(game.system.rawValue): " + lines.joined(separator: " | "))
+            }
             let shaderLines = log.split(separator: "\n").filter { $0.contains("[Shaders]") || $0.contains("[GLSL]") && $0.contains("rror") }
             print("CI shader: \(game.title): " + (shaderLines.prefix(3).joined(separator: " | ")))
             playSequentially(Array(games.dropFirst()), launcher: launcher, shotsDir: shotsDir, done: done)

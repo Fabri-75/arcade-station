@@ -13,7 +13,7 @@ enum Genre: String, CaseIterable, Codable {
         case .shooter:  return "Sparatutto"
         case .sports:   return "Sport"
         case .puzzle:   return "Puzzle"
-        case .classic:  return "Classici arcade"
+        case .classic:  return "Classici"
         }
     }
 }
@@ -21,11 +21,89 @@ enum Genre: String, CaseIterable, Codable {
 /// Sistema originale del gioco.
 enum Platform: String, CaseIterable, Codable {
     case arcade, c64
+    case ps1
+    case nes, snes, n64, gb, gbc, gba, nds
+    case sms, megadrive, gamegear
 
     var displayName: String {
         switch self {
+        case .arcade:    return "Arcade"
+        case .c64:       return "Commodore 64"
+        case .ps1:       return "PlayStation"
+        case .nes:       return "NES"
+        case .snes:      return "Super Nintendo"
+        case .n64:       return "Nintendo 64"
+        case .gb:        return "Game Boy"
+        case .gbc:       return "Game Boy Color"
+        case .gba:       return "Game Boy Advance"
+        case .nds:       return "Nintendo DS"
+        case .sms:       return "Sega Master System"
+        case .megadrive: return "Sega Mega Drive"
+        case .gamegear:  return "Sega Game Gear"
+        }
+    }
+
+    var group: PlatformGroup {
+        switch self {
+        case .arcade: return .arcade
+        case .c64: return .c64
+        case .ps1: return .playstation
+        case .nes, .snes, .n64, .gb, .gbc, .gba, .nds: return .nintendo
+        case .sms, .megadrive, .gamegear: return .sega
+        }
+    }
+
+    /// Emulatore usato per le console (per arcade e C64 lo sceglie la scansione).
+    var consoleEmulator: EmulatorKind? {
+        switch self {
+        case .arcade, .c64: return nil
+        case .ps1: return .pcsx
+        case .nes: return .nestopia
+        case .snes: return .snes9x
+        case .n64: return .mupen64
+        case .gb, .gbc: return .gambatte
+        case .gba: return .mgba
+        case .nds: return .desmume
+        case .sms, .megadrive, .gamegear: return .genesisPlus
+        }
+    }
+
+    /// Estensioni dei file di gioco delle console (le immagini disco .bin/.img si aprono tramite il .cue).
+    var fileExtensions: Set<String> {
+        switch self {
+        case .arcade, .c64: return []
+        case .ps1: return ["cue", "chd", "pbp", "m3u"]
+        case .nes: return ["nes", "unf", "unif"]
+        case .snes: return ["sfc", "smc"]
+        case .n64: return ["n64", "z64", "v64"]
+        case .gb: return ["gb"]
+        case .gbc: return ["gbc"]
+        case .gba: return ["gba"]
+        case .nds: return ["nds"]
+        case .sms: return ["sms"]
+        case .megadrive: return ["md", "gen", "smd"]
+        case .gamegear: return ["gg"]
+        }
+    }
+
+    /// Estensione → console.
+    static let byExtension: [String: Platform] = {
+        var m: [String: Platform] = [:]
+        for p in allCases { for e in p.fileExtensions { m[e] = p } }
+        return m
+    }()
+}
+
+/// Gruppi di sistemi per i filtri della libreria.
+enum PlatformGroup: String, CaseIterable {
+    case arcade, c64, playstation, nintendo, sega
+    var displayName: String {
+        switch self {
         case .arcade: return "Arcade"
-        case .c64:    return "Commodore 64"
+        case .c64: return "Commodore 64"
+        case .playstation: return "PlayStation"
+        case .nintendo: return "Nintendo"
+        case .sega: return "Sega"
         }
     }
 }
@@ -35,12 +113,45 @@ enum EmulatorKind: String, Codable, CaseIterable {
     case fbneo
     case mame          // MAME 2003-Plus
     case vice          // VICE, Commodore 64
+    case pcsx          // PCSX ReARMed, PlayStation
+    case nestopia      // NES
+    case snes9x        // Super Nintendo
+    case mupen64       // Mupen64Plus-Next, Nintendo 64
+    case gambatte      // Game Boy / Color
+    case mgba          // Game Boy Advance
+    case desmume       // Nintendo DS
+    case genesisPlus   // Genesis Plus GX: Master System, Mega Drive, Game Gear
 
     var displayName: String {
         switch self {
         case .fbneo: return "FinalBurn Neo"
         case .mame:  return "MAME 2003-Plus"
         case .vice:  return "VICE (C64)"
+        case .pcsx:  return "PCSX ReARMed (PlayStation)"
+        case .nestopia: return "Nestopia (NES)"
+        case .snes9x: return "Snes9x (Super Nintendo)"
+        case .mupen64: return "Mupen64Plus-Next (N64)"
+        case .gambatte: return "Gambatte (Game Boy)"
+        case .mgba: return "mGBA (Game Boy Advance)"
+        case .desmume: return "DeSmuME (Nintendo DS)"
+        case .genesisPlus: return "Genesis Plus GX (Sega)"
+        }
+    }
+
+    /// Nome del core libretro (file .dylib senza "_libretro.dylib").
+    var coreName: String {
+        switch self {
+        case .fbneo: return "fbneo"
+        case .mame: return "mame2003_plus"
+        case .vice: return "vice_x64sc"
+        case .pcsx: return "pcsx_rearmed"
+        case .nestopia: return "nestopia"
+        case .snes9x: return "snes9x"
+        case .mupen64: return "mupen64plus_next"
+        case .gambatte: return "gambatte"
+        case .mgba: return "mgba"
+        case .desmume: return "desmume"
+        case .genesisPlus: return "genesis_plus_gx"
         }
     }
 }
