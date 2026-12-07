@@ -8,17 +8,19 @@ enum Diagnostics {
         out.append("ARCADE STATION \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?"))")
         out.append("macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
         out.append("Controller: \(GameLauncher.connectedControllers())")
+        let hid = HIDPadReader.shared
+        out.append("Pad letti con IOKit HID: \(hid.deviceNames.isEmpty ? "nessuno" : hid.deviceNames.joined(separator: ", ")) · eventi ricevuti: \(hid.eventsReceived)")
         out.append("Impostazioni: scorciatoie=\(GameSettings.padShortcuts) filtro=\(GameSettings.videoFilter.rawValue) uscita=\(ControllerSettings.quitCombo.rawValue)")
         out.append("Porte UDP: comandi 55355 \(portState(55355)) · pad 55400 \(portState(55400))")
 
         out.append("\n--- registro app (ultime righe utili) ---")
         if let t = try? String(contentsOf: AppLog.fileURL, encoding: .utf8) {
-            let keys = ["Avvio", "Fine", "Controller", "Ponte", "Profilo", "Salvataggi", "scorciatoia", "Porta", "Emulatore", "Riprendi", "Chiusura"]
+            let keys = ["Avvio", "Fine", "Controller", "Ponte", "Profilo", "Salvataggi", "scorciatoia", "Porta", "Emulatore", "Riprendi", "Chiusura", "IOKit", "controller"]
             out += t.split(separator: "\n").filter { l in keys.contains { l.contains($0) } }.suffix(40).map { String($0.prefix(400)) }
         }
         out.append("\n--- registro RetroArch (ultima partita) ---")
         if let t = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) {
-            let keys = ["[NetCMD]", "[State]", "[Network]", "ERROR", "[Content]", "[Core]", "save", "Save", "bind", "Command"]
+            let keys = ["[NetCMD]", "[State]", "[Network]", "ERROR", "[Content]", "[Core]", "save", "Save", "bind", "Command", "[Input]", "[Autoconf]", "[IOHID]", "[Joypad]"]
             var seen = Set<String>()
             for l in t.split(separator: "\n") where keys.contains(where: { l.contains($0) }) {
                 let s = String(l.prefix(300))
@@ -31,7 +33,7 @@ enum Diagnostics {
         out.append("\n--- retroarch.cfg ---")
         if let t = try? String(contentsOf: RetroArchConfig.configFile, encoding: .utf8) {
             let keys = ["network_cmd", "network_remote_enable ", "network_remote_base", "savestate", "state_slot", "input_save_state",
-                        "input_load_state", "savestate_directory", "sort_savestates", "input_joypad_driver"]
+                        "input_load_state", "savestate_directory", "sort_savestates", "input_joypad_driver", "input_enable_hotkey", "input_screenshot_btn", "input_pause_toggle_btn", "input_quit_gamepad"]
             out += t.split(separator: "\n").filter { l in keys.contains { l.hasPrefix($0) } }.map(String.init)
         }
         out.append("\n--- cartella Stati ---")

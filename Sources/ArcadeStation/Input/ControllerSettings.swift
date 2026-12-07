@@ -46,4 +46,45 @@ enum ControllerSettings {
             "input_auto_game_focus": "0",
         ]
     }
+
+    /// Numero del tasto del DualShock 4 nel driver HID di RetroArch per macOS
+    /// (profilo "Wireless Controller" di retroarch-joypad-autoconfig).
+    static func hidButtonNumber(_ b: PadButton) -> Int {
+        switch b {
+        case .cross: return 0
+        case .square: return 1
+        case .share: return 2
+        case .options: return 3
+        case .up: return 4
+        case .down: return 5
+        case .left: return 6
+        case .right: return 7
+        case .circle: return 8
+        case .triangle: return 9
+        case .l1: return 10
+        case .r1: return 11
+        case .l2: return 12
+        case .r2: return 13
+        case .l3: return 14
+        case .r3: return 15
+        }
+    }
+
+    static func hotkeyKey(_ cmd: PadCommand) -> String {
+        switch cmd {
+        case .saveState: return "input_save_state_btn"
+        case .loadState: return "input_load_state_btn"
+        case .screenshot: return "input_screenshot_btn"
+        case .pause: return "input_pause_toggle_btn"
+        }
+    }
+
+    /// Tasti del pad con un comando (es. R3 = salva stato) come tasti rapidi di RetroArch: RetroArch legge
+    /// il pad da sé anche quando ARCADE STATION non è in primo piano (su Catalina GameController no).
+    static func hotkeyEntries(mapping: ButtonMapping) -> [String: String] {
+        var e: [String: String] = ["input_enable_hotkey_btn": "nul"]
+        for cmd in PadCommand.allCases { e[hotkeyKey(cmd)] = "nul" }
+        for (b, cmd) in mapping.commands { e[hotkeyKey(cmd)] = "\(hidButtonNumber(b))" }
+        return e
+    }
 }

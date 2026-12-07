@@ -29,11 +29,12 @@ final class GameLauncher {
         running = game
         ControllerBridge.saveRequests = 0
         notify()
+        let hotkeys = ControllerSettings.hotkeyEntries(mapping: ControllerProfiles.shared.resolve(for: game).mapping)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             do {
                 try EmulatorInstaller.ensureInstalled()
-                try RetroArchConfig.write()
+                try RetroArchConfig.write(settings: hotkeys)
             } catch {
                 DispatchQueue.main.async { self.finish(game, code: -1, error: error.localizedDescription, completion: completion) }
                 return

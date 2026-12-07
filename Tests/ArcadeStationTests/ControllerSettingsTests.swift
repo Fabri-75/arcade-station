@@ -150,4 +150,25 @@ final class GameSettingsTests: XCTestCase {
         XCTAssertNotNil(states.first { $0.slot == 1 }?.thumbnail)
         XCTAssertEqual(SaveData.screenshots(for: game, in: root).count, 1)
     }
+
+    func testPadCommandsBecomeRetroArchHotkeys() {
+        let e = ControllerSettings.hotkeyEntries(mapping: .standard)
+        XCTAssertEqual(e["input_save_state_btn"], "15")   // R3
+        XCTAssertEqual(e["input_load_state_btn"], "14")   // L3
+        XCTAssertEqual(e["input_screenshot_btn"], "nul")
+        XCTAssertEqual(e["input_enable_hotkey_btn"], "nul")
+        var m = ButtonMapping.standard
+        m.assign(PadCommand.screenshot, to: .triangle)
+        XCTAssertEqual(ControllerSettings.hotkeyEntries(mapping: m)["input_screenshot_btn"], "9")
+    }
+
+    func testHIDDualShockLayout() {
+        XCTAssertEqual(HIDPadReader.button(forUsage: 2), .cross)
+        XCTAssertEqual(HIDPadReader.button(forUsage: 12), .r3)
+        XCTAssertEqual(HIDPadReader.button(forUsage: 9), .share)
+        XCTAssertNil(HIDPadReader.button(forUsage: 13))   // PS: a parte
+        XCTAssertEqual(HIDPadReader.hatBits(0), PadButton.up.bit)
+        XCTAssertEqual(HIDPadReader.hatBits(3), PadButton.down.bit | PadButton.right.bit)
+        XCTAssertEqual(HIDPadReader.hatBits(8), 0)
+    }
 }

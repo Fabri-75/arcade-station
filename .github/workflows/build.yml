@@ -51,7 +51,7 @@ jobs:
           grep -E "Chiusura gioco" ~/Library/Logs/ArcadeStation/arcadestation.log || true
           echo "--- registro emulatore (ultima partita) ---"; grep -E "ERROR|WARN|Content|Core\]|Screenshot" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -40 || true
           echo "--- controller ---"
-          grep -E "input_joypad_driver|input_quit_gamepad_combo|network_remote_enable " ~/Library/Application\ Support/ArcadeStation/RetroArch/retroarch.cfg
+          grep -E "input_joypad_driver|input_quit_gamepad_combo|network_remote_enable |input_save_state_btn|input_load_state_btn" ~/Library/Application\ Support/ArcadeStation/RetroArch/retroarch.cfg
           grep -E "network_remote" ~/Library/Application\ Support/ArcadeStation/RetroArch/retroarch.cfg
           grep -iE "joypad|remote interface|autoconf" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -10 || true
           grep -E "Controller" ~/Library/Logs/ArcadeStation/arcadestation.log | tail -4 || true

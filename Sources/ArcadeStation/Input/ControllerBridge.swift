@@ -31,6 +31,9 @@ final class ControllerBridge {
     private var pressedAt: [Int: [Int: Date]] = [:]
     private var previousForward: [Int: UInt16] = [:]
     private var buttonsSeen: UInt16 = 0
+    private var psSeen = false
+    private var gcInputSeen = false
+    private var hidEventsAtStart = 0
 
     /// Ogni pressione arriva al gioco per almeno 0,1 s: alcuni giochi arcade leggono START e gettone
     /// solo ogni pochi fotogrammi e perderebbero un tocco veloce.
@@ -104,6 +107,7 @@ final class ControllerBridge {
     }
 
     func start() {
+        HIDPadReader.shared.start()
         observer = NotificationCenter.default.addObserver(forName: GameLauncher.stateChanged, object: nil, queue: .main) { [weak self] _ in
             self?.launcherChanged()
         }
@@ -111,7 +115,7 @@ final class ControllerBridge {
 
     private func launcherChanged() {
         if launcher.isRunning, timer == nil {
-            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; buttonsSeen = 0; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; buttonsSeen = 0; psSeen = false; gcInputSeen = false; hidEventsAtStart = HIDPadReader.shared.eventsReceived; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
             let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
             mapping = resolved.mapping
@@ -122,8 +126,10 @@ final class ControllerBridge {
             AppLog.write("Ponte controller attivo: \(GameLauncher.connectedControllers())")
         } else if !launcher.isRunning, let t = timer {
             t.invalidate(); timer = nil
-            let seen = PadButton.allCases.filter { buttonsSeen & $0.bit != 0 }.map { $0.displayName.trimmingCharacters(in: .whitespaces) }
-            AppLog.write("Ponte controller fermo: \(changesSent) variazioni inviate a RetroArch · tasti premuti: \(seen.isEmpty ? "nessuno" : seen.joined(separator: ", ")) · salvataggi richiesti: \(ControllerBridge.saveRequests)")
+            var seen = PadButton.allCases.filter { buttonsSeen & $0.bit != 0 }.map { $0.displayName.trimmingCharacters(in: .whitespaces) }
+            if psSeen { seen.append("PS") }
+            let hidEvents = HIDPadReader.shared.eventsReceived - hidEventsAtStart
+            AppLog.write("Ponte controller fermo: \(changesSent) variazioni inviate a RetroArch · tasti premuti: \(seen.isEmpty ? "nessuno" : seen.joined(separator: ", ")) · salvataggi richiesti: \(ControllerBridge.saveRequests) · eventi IOKit HID: \(hidEvents) da \(HIDPadReader.shared.deviceNames.joined(separator: ", ").isEmpty ? "nessun pad" : HIDPadReader.shared.deviceNames.joined(separator: ", "))")
         }
     }
 
@@ -166,11 +172,19 @@ final class ControllerBridge {
 
     private func poll() {
         guard launcher.isRunning else { return }
+        // Due fonti: GameController (solo se l'app è in primo piano) e IOKit HID (sempre, anche su Catalina
+        // mentre RetroArch è in primo piano). Al gioco i tasti arrivano dal driver HID di RetroArch;
+        // il ponte inoltra al gamepad di rete solo ciò che legge GameController.
+        let gc = pads.compactMap { $0.extendedGamepad }.map { ControllerBridge.physical(of: $0) }
+        let hid = HIDPadReader.shared.states
+        let ps = HIDPadReader.shared.psPressed
         var comboHeld: Double?
-        for (user, c) in pads.enumerated() {
-            guard let gp = c.extendedGamepad else { continue }
-            let phys = ControllerBridge.physical(of: gp)
+        for user in 0..<min(2, max(gc.count, hid.count)) {
+            let gcPhys = user < gc.count ? gc[user] : 0
+            let phys = gcPhys | (user < hid.count ? hid[user] : 0)
             buttonsSeen |= phys
+            if user < ps.count, ps[user] { psSeen = true }
+            if gcPhys != 0 { gcInputSeen = true }
             var forward = phys
             if GameSettings.padShortcuts {
                 var st = shortcutStates[user] ?? ShortcutState()
@@ -184,30 +198,32 @@ final class ControllerBridge {
                     if c.hasPrefix("VOLUME") { RetroArchCommand.send(c) }
                 }
             }
-            // Tasti con un comando (es. R3 = salva stato): si inviano al momento della pressione.
-            let edges = forward & ~(previousForward[user] ?? 0)
-            previousForward[user] = forward
+            // I tasti con un comando (R3 = salva, L3 = carica…) li gestisce RetroArch stesso
+            // (input_save_state_btn ecc. in retroarch.cfg): funzionano anche quando l'app non è in primo piano.
+            let edges = phys & ~(previousForward[user] ?? 0)
+            previousForward[user] = phys
             for b in PadButton.remappable where edges & b.bit != 0 {
                 guard let cmd = mapping.command(for: b) else { continue }
-                AppLog.write("Controller: \(b.displayName.trimmingCharacters(in: .whitespaces)) → \(cmd.rawValue)")
-                RetroArchCommand.send(cmd.rawValue)
+                AppLog.write("Controller: \(b.displayName.trimmingCharacters(in: .whitespaces)) premuto → \(cmd.rawValue) (eseguito da RetroArch)")
                 if cmd == .saveState { ControllerBridge.saveRequests += 1 }
             }
-            let now = holdAtLeast(mapping.retroState(physical: forward), user: user, at: Date())
-            let before = lastState[user] ?? 0
-            if now != before {
-                if !firstInputLogged && now != 0 {
-                    firstInputLogged = true
-                    AppLog.write("Ponte controller: primo pulsante ricevuto dal giocatore \(user + 1) durante il gioco")
-                }
-                for bit in 0..<16 {
-                    let mask: UInt16 = 1 << UInt16(bit)
-                    if (now & mask) != (before & mask) {
-                        ControllerBridge.send(user: user, id: bit, pressed: now & mask != 0)
-                        changesSent += 1
+            if gcInputSeen {
+                let now = holdAtLeast(mapping.retroState(physical: forward), user: user, at: Date())
+                let before = lastState[user] ?? 0
+                if now != before {
+                    if !firstInputLogged && now != 0 {
+                        firstInputLogged = true
+                        AppLog.write("Ponte controller: primo pulsante ricevuto dal giocatore \(user + 1) durante il gioco")
                     }
+                    for bit in 0..<16 {
+                        let mask: UInt16 = 1 << UInt16(bit)
+                        if (now & mask) != (before & mask) {
+                            ControllerBridge.send(user: user, id: bit, pressed: now & mask != 0)
+                            changesSent += 1
+                        }
+                    }
+                    lastState[user] = now
                 }
-                lastState[user] = now
             }
             if user == 0 {
                 comboHeld = ControllerBridge.quitComboHoldTime(physical: phys, combo: ControllerSettings.quitCombo)
