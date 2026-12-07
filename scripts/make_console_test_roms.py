@@ -71,17 +71,52 @@ sms[0x7FF0:0x7FF8] = b"TMR SEGA"
 write("Arcade Station Test (SMS).sms", bytes(sms))
 write("Arcade Station Test (GG).gg", bytes(sms))
 
-# Nintendo 64 (big endian .z64, 1 MB): attesa infinita all'indirizzo di avvio.
-n64 = bytearray(1024 * 1024)
-n64[0:4] = bytes([0x80, 0x37, 0x12, 0x40])
-n64[8:12] = struct.pack(">I", 0x80000400)
-n64[0x20:0x34] = b"ARCADE STATION TEST".ljust(20)
-n64[0x3B:0x3F] = b"NAST"
-n64[0x1000:0x1008] = struct.pack(">II", 0x08000100, 0)
-write("Arcade Station Test (N64).z64", bytes(n64))
-
-# PlayStation: disco di prova (dati vuoti) per verificare l'apertura di .cue/.bin.
-write("Arcade Station Test (PS1).bin", bytes(2352 * 300))
+# PlayStation: disco di prova con file system ISO9660 (SYSTEM.CNF + un piccolo PSX.EXE in attesa infinita),
+# settori MODE2/2352 come un .bin vero.
+def both16(v): return struct.pack("<H", v) + struct.pack(">H", v)
+def both32(v): return struct.pack("<I", v) + struct.pack(">I", v)
+def dirrec(name, lba, size, isdir):
+    n = len(name)
+    rec = bytes([0, 0]) + both32(lba) + both32(size) + bytes([126, 1, 1, 0, 0, 0, 0]) + bytes([2 if isdir else 0, 0, 0]) \
+          + both16(1) + bytes([n]) + name
+    if len(rec) % 2: rec += b"\0"
+    return bytes([len(rec)]) + rec[1:]
+exe = bytearray(2048 * 2)
+exe[0:8] = b"PS-X EXE"
+exe[0x10:0x14] = struct.pack("<I", 0x80010000)         # pc0
+exe[0x18:0x20] = struct.pack("<II", 0x80010000, 2048)  # indirizzo e dimensione del codice
+exe[0x30:0x34] = struct.pack("<I", 0x801FFF00)         # stack
+exe[0x4C:0x4C + 26] = b"Sony Computer Entertainment"[:26]
+exe[2048:2056] = struct.pack("<II", 0x08004000, 0)     # j 0x80010000 ; nop
+cnf = b"BOOT = cdrom:\\PSX.EXE;1\r\nTCB = 4\r\nEVENT = 10\r\nSTACK = 801FFF00\r\n"
+ROOT, CNF, EXE, TOTAL = 20, 21, 22, 300
+root = dirrec(b"\0", ROOT, 2048, True) + dirrec(b"\1", ROOT, 2048, True) \
+     + dirrec(b"PSX.EXE;1", EXE, len(exe), False) + dirrec(b"SYSTEM.CNF;1", CNF, len(cnf), False)
+pvd = bytearray(2048)
+pvd[0:7] = b"\x01CD001\x01"
+pvd[8:40] = b"PLAYSTATION".ljust(32)
+pvd[40:72] = b"ARCADE_STATION_TEST".ljust(32)
+pvd[80:88] = both32(TOTAL)
+pvd[120:124] = both16(1); pvd[124:128] = both16(1); pvd[128:132] = both16(2048)
+pvd[132:140] = both32(10)
+pvd[140:144] = struct.pack("<I", 18); pvd[148:152] = struct.pack(">I", 19)
+pvd[156:190] = dirrec(b"\0", ROOT, 2048, True)
+pvd[881] = 1
+term = bytearray(2048); term[0:7] = b"\xffCD001\x01"
+sectors = [bytes(2048)] * TOTAL
+sectors[16] = bytes(pvd); sectors[17] = bytes(term)
+sectors[18] = (bytes([1, 0]) + struct.pack("<I", ROOT) + struct.pack("<H", 1) + b"\0\0").ljust(2048, b"\0")
+sectors[19] = (bytes([1, 0]) + struct.pack(">I", ROOT) + struct.pack(">H", 1) + b"\0\0").ljust(2048, b"\0")
+sectors[ROOT] = root.ljust(2048, b"\0")
+sectors[CNF] = cnf.ljust(2048, b"\0")
+sectors[EXE] = bytes(exe[:2048]); sectors[EXE + 1] = bytes(exe[2048:])
+def bcd(v): return ((v // 10) << 4) | (v % 10)
+raw = bytearray()
+for lba, data in enumerate(sectors):
+    a = lba + 150
+    raw += b"\x00" + b"\xff" * 10 + b"\x00" + bytes([bcd(a // 4500), bcd(a // 75 % 60), bcd(a % 75), 2])
+    raw += bytes([0, 0, 8, 0, 0, 0, 8, 0]) + data + bytes(280)
+write("Arcade Station Test (PS1).bin", bytes(raw))
 with open(os.path.join(out, "Arcade Station Test (PS1).cue"), "w") as f:
     f.write('FILE "Arcade Station Test (PS1).bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n')
 print("programmi di prova console creati in", out)

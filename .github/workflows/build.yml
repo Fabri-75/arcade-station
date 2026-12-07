@@ -40,6 +40,9 @@ jobs:
           echo "non sono una rom" > build/freeroms/note-utente.bin
           python3 scripts/make_c64_test_prg.py build/freeroms/arcade-station-test.prg
           python3 scripts/make_console_test_roms.py build/freeroms/console
+          # N64: demo di pubblico dominio (PeterLemon/N64, licenza Unlicense), solo per questa prova.
+          curl -sSfL --retry 3 -o "build/freeroms/console/Mandelbrot (N64).z64" \
+            "https://raw.githubusercontent.com/PeterLemon/N64/master/CP1/Fractal/32BPP/320X240/Mandelbrot/Single/Mandelbrot32BPP320X240.N64"
 
       - name: Avvio di prova (interfaccia)
         run: scripts/ci_run_app.sh "$PWD/build/screenshot-ui.png" --ci-controls-shot "$PWD/build/screenshot-controls.png" --ci-settings-shot "$PWD/build/screenshot-settings.png"
@@ -47,7 +50,7 @@ jobs:
       - name: Avvio di prova (download giochi gratuiti dall'app + scansione reale)
         run: |
           scripts/ci_run_app.sh "$PWD/build/screenshot.png" --ci-download "$PWD/build/freeroms" \
-            --ci-play "gridlee,robby,supertnk,arcade-station-test.prg,Arcade Station Test (PS1).cue,Arcade Station Test (NES).nes,Arcade Station Test (SNES).sfc,Arcade Station Test (N64).z64,Arcade Station Test (GB).gb,Arcade Station Test (GBA).gba,Arcade Station Test (MD).md,Arcade Station Test (SMS).sms,Arcade Station Test (GG).gg" --ci-play-dir "$PWD/build/gameshots"
+            --ci-play "gridlee,robby,supertnk,arcade-station-test.prg,Arcade Station Test (PS1).cue,Arcade Station Test (NES).nes,Arcade Station Test (SNES).sfc,Mandelbrot (N64).z64,Arcade Station Test (GB).gb,Arcade Station Test (GBA).gba,Arcade Station Test (MD).md,Arcade Station Test (SMS).sms,Arcade Station Test (GG).gg" --ci-play-dir "$PWD/build/gameshots"
           echo "--- registro dell'app ---"; cat ~/Library/Logs/ArcadeStation/arcadestation.log
           grep -E "Chiusura gioco" ~/Library/Logs/ArcadeStation/arcadestation.log || true
           echo "--- registro emulatore (ultima partita) ---"; grep -E "ERROR|WARN|Content|Core\]|Screenshot" ~/Library/Logs/ArcadeStation/retroarch-ultima-partita.log | head -40 || true
