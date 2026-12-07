@@ -76,6 +76,8 @@ enum MainMenuBuilder {
         // Aiuto
         let helpItem = NSMenuItem()
         let helpMenu = NSMenu(title: "Aiuto")
+        helpMenu.addItem(withTitle: "Copia diagnostica per l'assistenza", action: #selector(AppDelegate.copyDiagnostics(_:)), keyEquivalent: "")
+        helpMenu.addItem(.separator())
         helpMenu.addItem(withTitle: "Mostra registro", action: #selector(AppDelegate.showLog(_:)), keyEquivalent: "")
         helpMenu.addItem(withTitle: "Mostra registro emulatore (ultima partita)", action: #selector(AppDelegate.showEmulatorLog(_:)), keyEquivalent: "")
         helpMenu.addItem(withTitle: "Apri cartella screenshot e salvataggi", action: #selector(AppDelegate.showDataFolder(_:)), keyEquivalent: "")

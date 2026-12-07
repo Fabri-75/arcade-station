@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showLog(_ sender: Any?) { AppLog.reveal() }
+    @objc func copyDiagnostics(_ sender: Any?) { Diagnostics.copyToPasteboard() }
     private var controllerConfig: ControllerConfigWindowController?
     private var gameSettings: GameSettingsWindowController?
     private var saveBrowser: SaveBrowserWindowController?

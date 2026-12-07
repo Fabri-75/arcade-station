@@ -30,6 +30,7 @@ final class ControllerBridge {
     private var shortcutStates: [Int: ShortcutState] = [:]
     private var pressedAt: [Int: [Int: Date]] = [:]
     private var previousForward: [Int: UInt16] = [:]
+    private var buttonsSeen: UInt16 = 0
 
     /// Ogni pressione arriva al gioco per almeno 0,1 s: alcuni giochi arcade leggono START e gettone
     /// solo ogni pochi fotogrammi e perderebbero un tocco veloce.
@@ -110,7 +111,7 @@ final class ControllerBridge {
 
     private func launcherChanged() {
         if launcher.isRunning, timer == nil {
-            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; buttonsSeen = 0; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
             let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
             mapping = resolved.mapping
@@ -121,7 +122,8 @@ final class ControllerBridge {
             AppLog.write("Ponte controller attivo: \(GameLauncher.connectedControllers())")
         } else if !launcher.isRunning, let t = timer {
             t.invalidate(); timer = nil
-            AppLog.write("Ponte controller fermo: \(changesSent) variazioni inviate a RetroArch")
+            let seen = PadButton.allCases.filter { buttonsSeen & $0.bit != 0 }.map { $0.displayName.trimmingCharacters(in: .whitespaces) }
+            AppLog.write("Ponte controller fermo: \(changesSent) variazioni inviate a RetroArch · tasti premuti: \(seen.isEmpty ? "nessuno" : seen.joined(separator: ", ")) · salvataggi richiesti: \(ControllerBridge.saveRequests)")
         }
     }
 
@@ -168,6 +170,7 @@ final class ControllerBridge {
         for (user, c) in pads.enumerated() {
             guard let gp = c.extendedGamepad else { continue }
             let phys = ControllerBridge.physical(of: gp)
+            buttonsSeen |= phys
             var forward = phys
             if GameSettings.padShortcuts {
                 var st = shortcutStates[user] ?? ShortcutState()

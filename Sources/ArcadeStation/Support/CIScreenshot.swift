@@ -160,6 +160,7 @@ enum CIScreenshot {
             }
             print(ok ? "CI screenshot salvato: \(outputPath)" : "CI screenshot FALLITO")
             let finish = {
+                if argument("--ci-play") != nil { print("CI DIAGNOSTICA INIZIO\n" + Diagnostics.report() + "\nCI DIAGNOSTICA FINE") }
                 if cleanup { library.clearPreviewCatalog() }
                 library.saveNow()
                 exit(ok ? 0 : 1)

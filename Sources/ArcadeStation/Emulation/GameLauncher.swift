@@ -38,6 +38,7 @@ final class GameLauncher {
                 DispatchQueue.main.async { self.finish(game, code: -1, error: error.localizedDescription, completion: completion) }
                 return
             }
+            self.freeCommandPorts()
             let core = EmulatorInstaller.coreURL(for: game.emulator)
             guard FileManager.default.fileExists(atPath: core.path) else {
                 DispatchQueue.main.async {
@@ -104,7 +105,7 @@ final class GameLauncher {
     /// Esito dei salvataggi di stato nella partita (dal registro di RetroArch) e avviso se il core li rifiuta.
     private func saveStateReport(_ game: Game) -> String? {
         guard let text = try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8) else { return nil }
-        let keys = ["[State]", "save state", "Saved state", "Failed to save", "Failed to load", "Loaded state", "savestate"]
+        let keys = ["[State]", "[NetCMD]", "save state", "Saved state", "Failed to save", "Failed to load", "Loaded state", "savestate"]
         let lines = text.split(separator: "\n").filter { l in keys.contains { l.localizedCaseInsensitiveContains($0) } }
         let fresh = SaveData.states(for: game).filter { $0.date >= startDate }
         AppLog.write("Salvataggi di stato in questa partita: \(fresh.count) nuovi" +
@@ -117,6 +118,8 @@ final class GameLauncher {
             return "Richieste di salvataggio: \(requests) dal controller o dall'app, \(received / 2 > 0 ? received / 2 : received) ricevute da RetroArch.\n"
                 + "Stati creati: nessuno.\n\nEmulatore: \(game.emulator.displayName) · gioco: \(game.setName ?? game.title)\n\n"
                 + (detail.isEmpty ? "RetroArch non ha registrato nessun salvataggio: il comando non è arrivato." : "Risposta di RetroArch:\n" + detail)
+                + (text.contains("[NetCMD]") && text.contains("Failed to bind") ? "\n\n⚠ Il canale dei comandi (porta 55355) era occupato." : "")
+                + "\n\nMenu Aiuto → Copia diagnostica per l'assistenza, poi incollala nella chat."
                 + (game.emulator == .mame && game.emulatorOptions?["fbneo"] != nil
                     ? "\n\nCon MAME 2003-Plus alcuni giochi non si possono salvare. Nella scheda del gioco scegli Emulatore → FinalBurn Neo e riprova."
                     : "\n\nMandami una foto di questo messaggio.")
@@ -131,6 +134,24 @@ final class GameLauncher {
             return "RetroArch non è riuscito a salvare lo stato di \(game.title). Dettagli in Aiuto → Mostra registro."
         }
         return nil
+    }
+
+    /// Le porte dei comandi (55355) e del pad (55400/1) devono essere libere prima di avviare RetroArch:
+    /// se un RetroArch rimasto aperto le occupa, salvataggi, pausa e pad non gli arriverebbero.
+    private func freeCommandPorts() {
+        let ports: [UInt16] = [UInt16(RetroArchConfig.commandPort), ControllerBridge.basePort, ControllerBridge.basePort + 1]
+        let busy = ports.filter { !Diagnostics.udpPortFree($0) }
+        guard !busy.isEmpty else { AppLog.write("Porte comandi e pad libere"); return }
+        AppLog.write("Porta occupata prima dell'avvio: \(busy) · processi: \(Diagnostics.runningRetroArch().replacingOccurrences(of: "\n", with: " | "))")
+        let kill = Process()
+        kill.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+        kill.arguments = ["-f", EmulatorInstaller.retroArchBinary.path]
+        try? kill.run()
+        kill.waitUntilExit()
+        Thread.sleep(forTimeInterval: 1.0)
+        let still = ports.filter { !Diagnostics.udpPortFree($0) }
+        AppLog.write(still.isEmpty ? "Porta liberata (chiuso un RetroArch rimasto aperto)"
+                                   : "Porta ancora occupata: \(still) (un altro programma la usa)")
     }
 
     static func connectedControllers() -> String {
