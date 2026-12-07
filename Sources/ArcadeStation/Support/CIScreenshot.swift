@@ -60,6 +60,8 @@ enum CIScreenshot {
                         GameSettings.videoFilter = .none
                         launcher.launch(g) { outcome in
                             print("CI chiusura: \(g.title) codice=\(outcome.exitCode) durata=\(Int(outcome.duration))s errore=\(outcome.error ?? "-")")
+                            let flog = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
+                            print("CI filtro cambiato: " + flog.split(separator: "\n").filter { $0.contains("Shader") || $0.contains("SET_SHADER") || $0.contains("nitido") || $0.contains("morbido") || $0.contains("GLSL") && $0.contains("rror") }.prefix(6).joined(separator: " | "))
                             // Fase 8: stato e screenshot salvati durante la partita, poi ripresa dallo stato.
                             let states = SaveData.states(for: g)
                             let shotList = SaveData.screenshots(for: g)
@@ -71,11 +73,15 @@ enum CIScreenshot {
                                 let log = (try? String(contentsOf: RetroArchConfig.lastLogFile, encoding: .utf8)) ?? ""
                                 let line = log.split(separator: "\n").first { $0.contains("[State]") && $0.localizedCaseInsensitiveContains("entry") }
                                 print("CI ripresa: slot=\(slot) codice=\(o.exitCode) log=\(line.map(String.init) ?? "nessuna riga [State] entry")")
-                                testFilters(Array(GameSettings.VideoFilter.allCases.dropFirst()), game: g, launcher: launcher, shotsDir: shots) {
+                                testFilters(Array(GameSettings.VideoFilter.concrete.dropFirst()), game: g, launcher: launcher, shotsDir: shots) {
                                     GameSettings.videoFilter = .none
                                     selectAndShoot(library: library, window: window, outputPath: outputPath, select: 0, cleanup: false)
                                 }
                             }
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                            print("CI filtro durante il gioco: SHARE + R2")
+                            launcher.cycleFilter()
                         }
                         DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                             print("CI comandi: SAVE_STATE e SCREENSHOT")

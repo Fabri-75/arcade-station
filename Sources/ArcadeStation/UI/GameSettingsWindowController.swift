@@ -12,7 +12,7 @@ final class GameSettingsWindowController: NSWindowController {
     private let shortcutsCheck = NSButton(checkboxWithTitle: "Scorciatoie dal controller con SHARE tenuto premuto", target: nil, action: nil)
 
     convenience init() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 680),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 660, height: 760),
                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
         w.title = "Impostazioni di gioco"
         w.appearance = NSAppearance(named: .darkAqua)
@@ -39,7 +39,8 @@ final class GameSettingsWindowController: NSWindowController {
         for f in GameSettings.VideoFilter.allCases { filterPopup.addItem(withTitle: f.title) }
         filterPopup.target = self
         filterPopup.action = #selector(changed)
-        let filterInfo = Theme.label("\"Morbido\" ammorbidisce i pixel (utile per testi e filmati sgranati). Scanline e CRT imitano lo schermo dei cabinati. \"CRT con schermo curvo\" e \"maschera a fosfori\" "
+        let filterInfo = Theme.label("Automatico: CRT leggero per arcade, C64, NES, SNES e Sega; Morbido per PS1, N64 e portatili. Durante il gioco SHARE + R2 "
+                                     + "passa al filtro successivo e la scelta resta per quel sistema. \"Morbido\" ammorbidisce i pixel. Scanline e CRT imitano lo schermo dei cabinati. \"CRT con schermo curvo\" e \"maschera a fosfori\" "
                                      + "sono i più pesanti: se un gioco rallenta, scegli \"CRT leggero\" o \"Scanline\".",
                                      font: Theme.body(11), color: Theme.textSecondary)
         filterInfo.lineBreakMode = .byWordWrapping
@@ -156,6 +157,9 @@ final class GameSettingsWindowController: NSWindowController {
         GameSettings.padShortcuts = shortcutsCheck.state == .on
         GameSettings.ps1Quality = GameSettings.PS1Quality.allCases[max(0, ps1Popup.indexOfSelectedItem)]
         updateVolumeLabel()
-        if changedFilter { AppLog.write("Impostazioni: filtro video \(f.rawValue)") }
+        if changedFilter {
+            if f == .auto { GameSettings.clearFilterOverrides() }
+            AppLog.write("Impostazioni: filtro video \(f.rawValue)")
+        }
     }
 }

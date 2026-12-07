@@ -71,6 +71,7 @@ final class ControllerBridge {
         (.l1, "LOAD_STATE", "carica l'ultimo stato"),
         (.square, "SCREENSHOT", "screenshot"),
         (.triangle, "PAUSE_TOGGLE", "pausa"),
+        (.r2, "FILTER_NEXT", "filtro video successivo"),
         (.up, "VOLUME_UP", "volume +"),
         (.down, "VOLUME_DOWN", "volume −"),
         (.cross, "MUTE", "audio sì/no"),
@@ -202,6 +203,7 @@ final class ControllerBridge {
                 forward = r.forward
                 for c in r.commands {
                     AppLog.write("Controller: scorciatoia → \(c)")
+                    if c == "FILTER_NEXT" { launcher.cycleFilter(); continue }
                     RetroArchCommand.send(c)
                     if c == "SAVE_STATE" { ControllerBridge.saveRequests += 1 }
                     if c.hasPrefix("VOLUME") { RetroArchCommand.send(c) }

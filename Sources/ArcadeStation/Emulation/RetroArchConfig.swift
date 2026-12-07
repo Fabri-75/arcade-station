@@ -110,6 +110,7 @@ enum RetroArchConfig {
         for (k, v) in GameSettings.retroArchEntries() { cfg[k] = v }
         for (k, v) in settings { cfg[k] = v }
         try serialize(cfg).write(to: configFile, atomically: true, encoding: .utf8)
+        writeOwnPresets()
 
         // Opzioni dei core: niente schermate di avviso, C64 con avvio automatico.
         var options = readOptions()
@@ -123,6 +124,18 @@ enum RetroArchConfig {
         for (k, v) in GameSettings.n64CoreOptions() { options[k] = v }
         for (k, v) in GameSettings.swanstationCoreOptions() { options[k] = v }
         try serialize(options).write(to: coreOptionsFile, atomically: true, encoding: .utf8)
+    }
+
+    /// Preset di ARCADE STATION nella cartella degli shader: "Morbido" (filtro lineare) e "Nitido" (nessun filtro).
+    static func writeOwnPresets() {
+        let shaders = EmulatorInstaller.assetsDirectory.appendingPathComponent("shaders", isDirectory: true)
+        let stock = shaders.appendingPathComponent("shaders_glsl/stock.glsl").path
+        let dir = shaders.appendingPathComponent("arcade-station", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? GameSettings.presetText(stockShader: stock, smooth: true)
+            .write(to: shaders.appendingPathComponent(GameSettings.VideoFilter.smooth.presetPath!), atomically: true, encoding: .utf8)
+        try? GameSettings.presetText(stockShader: stock, smooth: false)
+            .write(to: shaders.appendingPathComponent(GameSettings.sharpPresetPath), atomically: true, encoding: .utf8)
     }
 
     private static func readOptions() -> [String: String] {

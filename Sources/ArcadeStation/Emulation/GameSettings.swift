@@ -4,10 +4,14 @@ import Foundation
 enum GameSettings {
     /// Filtri video (shader GLSL inclusi in RetroArch, leggeri abbastanza per la Iris Pro dell'iMac 2013).
     enum VideoFilter: String, CaseIterable {
-        case none, smooth, scanlines, crtEasymode, crtGeom, crtLottes
+        case auto, none, smooth, scanlines, crtEasymode, crtGeom, crtLottes
+
+        /// Filtri veri e propri, nell'ordine in cui si scorrono durante il gioco (SHARE + R2).
+        static let concrete: [VideoFilter] = [.none, .smooth, .scanlines, .crtEasymode, .crtGeom, .crtLottes]
 
         var title: String {
             switch self {
+            case .auto: return "Automatico – il migliore per ogni sistema"
             case .none: return "Nessuno – pixel nitidi"
             case .smooth: return "Morbido – pixel ammorbiditi"
             case .scanlines: return "Scanline"
@@ -20,7 +24,8 @@ enum GameSettings {
         /// Percorso relativo alla cartella degli shader.
         var presetPath: String? {
             switch self {
-            case .none, .smooth: return nil
+            case .auto, .none: return nil
+            case .smooth: return "arcade-station/morbido.glslp"
             case .scanlines: return "shaders_glsl/scanlines/scanline.glslp"
             case .crtEasymode: return "shaders_glsl/crt/crt-easymode.glslp"
             case .crtGeom: return "shaders_glsl/crt/crt-geom.glslp"
@@ -82,8 +87,55 @@ enum GameSettings {
     }
 
     static var videoFilter: VideoFilter {
-        get { VideoFilter(rawValue: d.string(forKey: "videoFilter") ?? "") ?? .none }
+        get { VideoFilter(rawValue: d.string(forKey: "videoFilter") ?? "") ?? .auto }
         set { d.set(newValue.rawValue, forKey: "videoFilter") }
+    }
+
+    /// Filtro consigliato per sistema: effetto CRT per arcade, computer e console da TV in 2D,
+    /// "Morbido" per la grafica 3D (PS1, N64) e per gli schermi LCD delle portatili.
+    static func recommendedFilter(for platform: Platform) -> VideoFilter {
+        switch platform {
+        case .arcade, .c64, .nes, .snes, .sms, .megadrive: return .crtEasymode
+        case .ps1, .n64, .gb, .gbc, .gba, .nds, .gamegear: return .smooth
+        }
+    }
+
+    /// Filtro scelto durante il gioco per un sistema (vale con "Automatico").
+    static func filterOverride(for platform: Platform) -> VideoFilter? {
+        (d.dictionary(forKey: "filterOverrides") as? [String: String])?[platform.rawValue].flatMap(VideoFilter.init(rawValue:))
+    }
+
+    static func setFilterOverride(_ f: VideoFilter?, for platform: Platform) {
+        var m = (d.dictionary(forKey: "filterOverrides") as? [String: String]) ?? [:]
+        m[platform.rawValue] = f?.rawValue
+        d.set(m, forKey: "filterOverrides")
+    }
+
+    static func clearFilterOverrides() { d.removeObject(forKey: "filterOverrides") }
+
+    /// Filtro da usare per un gioco del sistema dato.
+    static func effectiveFilter(for platform: Platform, setting: VideoFilter = videoFilter) -> VideoFilter {
+        guard setting == .auto else { return setting }
+        return filterOverride(for: platform) ?? recommendedFilter(for: platform)
+    }
+
+    /// Filtro successivo nella lista (per SHARE + R2 durante il gioco).
+    static func nextFilter(after f: VideoFilter) -> VideoFilter {
+        let list = VideoFilter.concrete
+        let i = list.firstIndex(of: f) ?? -1
+        return list[(i + 1) % list.count]
+    }
+
+    /// Preset "Nitido" (per tornare a nessun filtro durante il gioco) e "Morbido": un solo passaggio con filtro lineare a tutta finestra (scritto da RetroArchConfig).
+    static func presetText(stockShader: String, smooth: Bool) -> String {
+        "shaders = 1\nshader0 = \"\(stockShader)\"\nfilter_linear0 = \(smooth)\nscale_type0 = viewport\n"
+    }
+
+    static let sharpPresetPath = "arcade-station/nitido.glslp"
+
+    /// Percorso del preset da mandare a RetroArch durante il gioco (SET_SHADER).
+    static func runtimePresetPath(_ f: VideoFilter, shaderDirectory: URL) -> String {
+        shaderDirectory.appendingPathComponent(f.presetPath ?? sharpPresetPath).path
     }
 
     /// Ingrandimento per multipli interi (pixel tutti uguali, con bordi neri).
@@ -109,12 +161,12 @@ enum GameSettings {
         p <= 0 ? -80 : 20 * log10(Double(p) / 100)
     }
 
-    static func retroArchEntries(volume: Int = volume, filter: VideoFilter = videoFilter, integer: Bool = integerScale) -> [String: String] {
+    static func retroArchEntries(volume: Int = volume, integer: Bool = integerScale) -> [String: String] {
         [
             "audio_volume": String(format: "%.1f", decibels(forPercent: volume)),
             "audio_mute_enable": volume <= 0 ? "true" : "false",
-            "video_shader_enable": filter.presetPath == nil ? "false" : "true",
-            "video_smooth": filter == .smooth ? "true" : "false",
+            // Sempre attivi: così il filtro si può cambiare durante il gioco (SHARE + R2).
+            "video_shader_enable": "true",
             "video_scale_integer": integer ? "true" : "false",
             // Salvataggi di stato: ogni salvataggio crea un nuovo slot, il caricamento prende l'ultimo.
             "savestate_auto_index": "true",
@@ -124,7 +176,7 @@ enum GameSettings {
     }
 
     /// Argomenti di avvio di RetroArch per il filtro scelto.
-    static func launchArguments(shaderDirectory: URL, filter: VideoFilter = videoFilter) -> [String] {
+    static func launchArguments(shaderDirectory: URL, filter: VideoFilter) -> [String] {
         guard let rel = filter.presetPath else { return ["--set-shader", ""] }
         return ["--set-shader", shaderDirectory.appendingPathComponent(rel).path]
     }

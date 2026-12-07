@@ -16,6 +16,26 @@ final class GameLauncher {
     private(set) var running: Game?
     private var process: Process?
     private var startDate = Date()
+    /// Filtro video della partita in corso (cambia con SHARE + R2).
+    private(set) var currentFilter: GameSettings.VideoFilter = .none
+
+    /// Passa al filtro successivo mentre si gioca e lo ricorda per questo sistema.
+    func cycleFilter() {
+        guard let g = running else { return }
+        let next = GameSettings.nextFilter(after: currentFilter)
+        currentFilter = next
+        if GameSettings.videoFilter == .auto {
+            GameSettings.setFilterOverride(next, for: g.system)
+        } else {
+            GameSettings.videoFilter = next
+        }
+        let shaders = EmulatorInstaller.assetsDirectory.appendingPathComponent("shaders", isDirectory: true)
+        AppLog.write("Filtro video cambiato durante il gioco: \(next.title)")
+        RetroArchCommand.send("SET_SHADER " + GameSettings.runtimePresetPath(next, shaderDirectory: shaders))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            RetroArchCommand.send("SHOW_MSG Filtro: \(next.title) (SHARE + R2 per cambiare)")
+        }
+    }
 
     var isRunning: Bool { running != nil }
 
@@ -38,6 +58,9 @@ final class GameLauncher {
                 AppLog.write("PlayStation: nessun BIOS originale, uso PCSX ReARMed (qualità originale)")
             }
         }
+        let filter = GameSettings.effectiveFilter(for: game.system)
+        currentFilter = filter
+        AppLog.write("Filtro video: \(filter.title)\(GameSettings.videoFilter == .auto ? " (automatico)" : "")")
         var hotkeys = ControllerSettings.hotkeyEntries(mapping: ControllerProfiles.shared.resolve(for: game).mapping)
         for (k, v) in ControllerSettings.analogEntries(for: game.system) { hotkeys[k] = v }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -61,7 +84,7 @@ final class GameLauncher {
             p.executableURL = EmulatorInstaller.retroArchBinary
             let shaderDir = EmulatorInstaller.assetsDirectory.appendingPathComponent("shaders")
             p.arguments = ["--verbose", "-L", core.path, "--config", RetroArchConfig.configFile.path]
-                + GameSettings.launchArguments(shaderDirectory: shaderDir)
+                + GameSettings.launchArguments(shaderDirectory: shaderDir, filter: filter)
                 + extraArguments + [romPath]
             FileManager.default.createFile(atPath: RetroArchConfig.lastLogFile.path, contents: nil)
             if let log = try? FileHandle(forWritingTo: RetroArchConfig.lastLogFile) {

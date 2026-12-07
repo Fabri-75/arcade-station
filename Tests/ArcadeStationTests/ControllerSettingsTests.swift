@@ -117,9 +117,9 @@ final class GameSettingsTests: XCTestCase {
     func testVolumeDecibels() {
         XCTAssertEqual(GameSettings.decibels(forPercent: 100), 0, accuracy: 0.001)
         XCTAssertEqual(GameSettings.decibels(forPercent: 50), -6.02, accuracy: 0.01)
-        let muted = GameSettings.retroArchEntries(volume: 0, filter: .none, integer: false)
+        let muted = GameSettings.retroArchEntries(volume: 0, integer: false)
         XCTAssertEqual(muted["audio_mute_enable"], "true")
-        XCTAssertEqual(muted["video_shader_enable"], "false")
+        XCTAssertEqual(muted["video_shader_enable"], "true")
     }
 
     func testShaderArguments() {
@@ -127,7 +127,7 @@ final class GameSettingsTests: XCTestCase {
         XCTAssertEqual(GameSettings.launchArguments(shaderDirectory: dir, filter: .none), ["--set-shader", ""])
         XCTAssertEqual(GameSettings.launchArguments(shaderDirectory: dir, filter: .crtGeom),
                        ["--set-shader", "/x/shaders/shaders_glsl/crt/crt-geom.glslp"])
-        XCTAssertEqual(GameSettings.retroArchEntries(volume: 100, filter: .scanlines, integer: true)["video_shader_enable"], "true")
+        XCTAssertEqual(GameSettings.retroArchEntries(volume: 100, integer: true)["video_shader_enable"], "true")
     }
 
     func testStateSlotsAndScreenshots() throws {
@@ -184,9 +184,14 @@ final class GameSettingsTests: XCTestCase {
     }
 
     func testSmoothFilterAndPS1HD() throws {
-        let e = GameSettings.retroArchEntries(volume: 100, filter: .smooth, integer: false)
-        XCTAssertEqual(e["video_smooth"], "true")
-        XCTAssertEqual(e["video_shader_enable"], "false")
+        XCTAssertEqual(GameSettings.VideoFilter.smooth.presetPath, "arcade-station/morbido.glslp")
+        XCTAssertTrue(GameSettings.presetText(stockShader: "/s/stock.glsl", smooth: true).contains("filter_linear0 = true"))
+        XCTAssertEqual(GameSettings.effectiveFilter(for: .arcade, setting: .auto) == .crtEasymode
+                       || GameSettings.filterOverride(for: .arcade) != nil, true)
+        XCTAssertEqual(GameSettings.effectiveFilter(for: .ps1, setting: .scanlines), .scanlines)
+        XCTAssertEqual(GameSettings.recommendedFilter(for: .n64), .smooth)
+        XCTAssertEqual(GameSettings.nextFilter(after: .crtLottes), .none)
+        XCTAssertEqual(GameSettings.nextFilter(after: .none), .smooth)
         XCTAssertEqual(GameSettings.swanstationCoreOptions(.hd3x)["swanstation_GPU_ResolutionScale"], "3")
 
         let sys = FileManager.default.temporaryDirectory.appendingPathComponent("ps1bios-\(UUID())", isDirectory: true)

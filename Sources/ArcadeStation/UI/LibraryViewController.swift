@@ -151,7 +151,7 @@ final class LibraryViewController: NSViewController {
             playingHint.stringValue = "Premi Esc per uscire dal gioco e tornare qui.\n"
                 + "Tastiera: frecce = movimento · X / Z = pulsanti · Invio = Start · Maiusc destro = Gettone\n"
                 + "P = pausa · F2 / F4 = salva / carica stato · F8 = screenshot · F1 = menu\n"
-                + "Controller: OPTIONS + SHARE (1 s) = esci · R3 / L3 = salva / carica stato · SHARE + ▢ = screenshot · touchpad = pausa"
+                + "Controller: OPTIONS + SHARE (1 s) = esci · R3 / L3 = salva / carica stato · SHARE + R2 = cambia filtro video · touchpad = pausa"
             playingOverlay.isHidden = false
         } else {
             playingOverlay.isHidden = true

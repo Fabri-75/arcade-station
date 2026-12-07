@@ -96,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         • R3 (premi la levetta destra): salva lo stato
         • L3 (premi la levetta sinistra): carica l'ultimo stato
         • Touchpad (premi la parte centrale): pausa / riprendi · tastiera: P
+        • SHARE + R2: cambia il filtro video (la scelta resta per quel sistema)
         • Levetta sinistra: come le frecce (nel Nintendo 64 è la levetta analogica)
 
         Controller collegati ora: \(GameLauncher.connectedControllers())
