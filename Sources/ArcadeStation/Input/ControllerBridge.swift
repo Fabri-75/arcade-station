@@ -32,6 +32,7 @@ final class ControllerBridge {
     private var previousForward: [Int: UInt16] = [:]
     private var buttonsSeen: UInt16 = 0
     private var psSeen = false
+    private var touchDown: [Int: Bool] = [:]
     private var gcInputSeen = false
     private var hidEventsAtStart = 0
 
@@ -115,7 +116,7 @@ final class ControllerBridge {
 
     private func launcherChanged() {
         if launcher.isRunning, timer == nil {
-            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; buttonsSeen = 0; psSeen = false; gcInputSeen = false; hidEventsAtStart = HIDPadReader.shared.eventsReceived; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
+            lastState = [:]; shortcutStates = [:]; pressedAt = [:]; previousForward = [:]; buttonsSeen = 0; psSeen = false; touchDown = [:]; gcInputSeen = false; hidEventsAtStart = HIDPadReader.shared.eventsReceived; comboSince = nil; menuComboDown = false; changesSent = 0; firstInputLogged = false
             assignPlayers()
             let resolved = ControllerProfiles.shared.resolve(for: launcher.running)
             mapping = resolved.mapping
@@ -178,12 +179,20 @@ final class ControllerBridge {
         let gc = pads.compactMap { $0.extendedGamepad }.map { ControllerBridge.physical(of: $0) }
         let hid = HIDPadReader.shared.states
         let ps = HIDPadReader.shared.psPressed
+        let touch = HIDPadReader.shared.touchPressed
         var comboHeld: Double?
         for user in 0..<min(2, max(gc.count, hid.count)) {
             let gcPhys = user < gc.count ? gc[user] : 0
             let phys = gcPhys | (user < hid.count ? hid[user] : 0)
             buttonsSeen |= phys
             if user < ps.count, ps[user] { psSeen = true }
+            // Clic sul touchpad = pausa / riprendi.
+            let t = user < touch.count && touch[user]
+            if t && !(touchDown[user] ?? false) {
+                AppLog.write("Controller: touchpad → PAUSE_TOGGLE")
+                RetroArchCommand.send("PAUSE_TOGGLE")
+            }
+            touchDown[user] = t
             if gcPhys != 0 { gcInputSeen = true }
             var forward = phys
             if GameSettings.padShortcuts {

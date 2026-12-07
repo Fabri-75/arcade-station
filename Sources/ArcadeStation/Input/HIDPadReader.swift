@@ -16,6 +16,7 @@ final class HIDPadReader {
         var hat: UInt16 = 0
         var stick: UInt16 = 0
         var ps = false
+        var touch = false
         var physical: UInt16 { buttons | hat | stick }
     }
 
@@ -28,6 +29,8 @@ final class HIDPadReader {
     /// Stato fisico (bit di PadButton) dei pad collegati, nell'ordine di collegamento.
     var states: [UInt16] { order.compactMap { devices[$0]?.physical } }
     var psPressed: [Bool] { order.compactMap { devices[$0]?.ps } }
+    /// Clic sul touchpad del DualShock 4 (usato per la pausa).
+    var touchPressed: [Bool] { order.compactMap { devices[$0]?.touch } }
     var deviceNames: [String] { order.compactMap { devices[$0]?.name } }
 
     func start() {
@@ -121,6 +124,8 @@ final class HIDPadReader {
         if page == kHIDPage_Button {
             if usage == 13 {
                 st.ps = v != 0
+            } else if usage == 14 {
+                st.touch = v != 0
             } else if let b = HIDPadReader.button(forUsage: usage) {
                 if v != 0 { st.buttons |= b.bit } else { st.buttons &= ~b.bit }
             }

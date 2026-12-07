@@ -88,14 +88,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Collegamento USB: basta il cavo.
         Bluetooth: tieni premuti SHARE + PS finché la barra luminosa lampeggia, poi in Preferenze di Sistema → Bluetooth scegli "Wireless Controller" e premi Connetti.
 
-        Nei giochi arcade:
+        Nei giochi (arcade e console):
         • Croce, Cerchio, Quadrato, Triangolo, L1, R1: pulsanti di gioco
         • SHARE: gettone (Insert Coin)
         • OPTIONS: Start
         • \(ControllerSettings.quitCombo.title): esci e torna alla libreria
         • R3 (premi la levetta destra): salva lo stato
         • L3 (premi la levetta sinistra): carica l'ultimo stato
-        • Levetta sinistra: come le frecce
+        • Touchpad (premi la parte centrale): pausa / riprendi · tastiera: P
+        • Levetta sinistra: come le frecce (nel Nintendo 64 è la levetta analogica)
 
         Controller collegati ora: \(GameLauncher.connectedControllers())
 

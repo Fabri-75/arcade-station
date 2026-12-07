@@ -171,4 +171,10 @@ final class GameSettingsTests: XCTestCase {
         XCTAssertEqual(HIDPadReader.hatBits(3), PadButton.down.bit | PadButton.right.bit)
         XCTAssertEqual(HIDPadReader.hatBits(8), 0)
     }
+
+    func testLeftStickActsAsDpadExceptN64() {
+        XCTAssertEqual(ControllerSettings.analogEntries(for: .arcade)["input_player1_analog_dpad_mode"], "1")
+        XCTAssertEqual(ControllerSettings.analogEntries(for: .snes)["input_player2_analog_dpad_mode"], "1")
+        XCTAssertEqual(ControllerSettings.analogEntries(for: .n64)["input_player1_analog_dpad_mode"], "0")
+    }
 }

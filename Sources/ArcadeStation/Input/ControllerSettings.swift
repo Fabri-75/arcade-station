@@ -87,4 +87,11 @@ enum ControllerSettings {
         for (b, cmd) in mapping.commands { e[hotkeyKey(cmd)] = "\(hidButtonNumber(b))" }
         return e
     }
+
+    /// Levetta sinistra = croce direzionale (analog_dpad_mode 1), così i giochi arcade e 2D rispondono
+    /// alla levetta come alle frecce. Il Nintendo 64 usa la levetta analogica vera.
+    static func analogEntries(for platform: Platform) -> [String: String] {
+        let mode = platform == .n64 ? "0" : "1"
+        return ["input_player1_analog_dpad_mode": mode, "input_player2_analog_dpad_mode": mode]
+    }
 }

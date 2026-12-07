@@ -29,7 +29,8 @@ final class GameLauncher {
         running = game
         ControllerBridge.saveRequests = 0
         notify()
-        let hotkeys = ControllerSettings.hotkeyEntries(mapping: ControllerProfiles.shared.resolve(for: game).mapping)
+        var hotkeys = ControllerSettings.hotkeyEntries(mapping: ControllerProfiles.shared.resolve(for: game).mapping)
+        for (k, v) in ControllerSettings.analogEntries(for: game.system) { hotkeys[k] = v }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             do {
