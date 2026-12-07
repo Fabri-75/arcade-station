@@ -71,6 +71,25 @@ jobs:
           echo "--- file in Documents? ---"
           if [ -e ~/Documents/RetroArch ]; then find ~/Documents/RetroArch | head; echo "ERRORE: RetroArch ha scritto in Documents"; exit 1; else echo "nessuno (ok)"; fi
 
+      - name: Rapporti di crash dell'emulatore (se ci sono)
+        if: always()
+        run: |
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/RetroArch* 2>/dev/null | head -2); do
+            echo "=== $f"
+            python3 - "$f" <<'PY' || head -80 "$f"
+          import json, sys
+          t = open(sys.argv[1]).read()
+          head, _, body = t.partition("\n")
+          d = json.loads(body)
+          print("eccezione:", d.get("exception"), "| termination:", d.get("termination", {}).get("indicator"))
+          imgs = d.get("usedImages", [])
+          th = next(x for x in d["threads"] if x.get("triggered"))
+          for fr in th["frames"][:15]:
+              im = imgs[fr["imageIndex"]] if fr.get("imageIndex") is not None and fr["imageIndex"] < len(imgs) else {}
+              print("  ", im.get("name", "?"), fr.get("symbol", ""), fr.get("imageOffset"))
+          PY
+          done
+
       - name: Screenshot nel log (per la revisione remota)
         run: |
           ls -la build/gameshots || true
