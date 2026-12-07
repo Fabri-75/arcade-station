@@ -29,6 +29,15 @@ final class GameLauncher {
         running = game
         ControllerBridge.saveRequests = 0
         notify()
+        // PlayStation in alta definizione con SwanStation se c'è un BIOS originale, altrimenti PCSX ReARMed.
+        var emulator = game.emulator
+        if game.system == .ps1, GameSettings.ps1Quality != .original {
+            if PS1Bios.prepareForSwanStation(system: RetroArchConfig.systemDirectory) {
+                emulator = .swanstation
+            } else {
+                AppLog.write("PlayStation: nessun BIOS originale, uso PCSX ReARMed (qualità originale)")
+            }
+        }
         var hotkeys = ControllerSettings.hotkeyEntries(mapping: ControllerProfiles.shared.resolve(for: game).mapping)
         for (k, v) in ControllerSettings.analogEntries(for: game.system) { hotkeys[k] = v }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -41,7 +50,7 @@ final class GameLauncher {
                 return
             }
             self.freeCommandPorts()
-            let core = EmulatorInstaller.coreURL(for: game.emulator)
+            let core = EmulatorInstaller.coreURL(for: emulator)
             guard FileManager.default.fileExists(atPath: core.path) else {
                 DispatchQueue.main.async {
                     self.finish(game, code: -1, error: "Manca il core \(core.lastPathComponent) per \(game.emulator.displayName).", completion: completion)
@@ -68,6 +77,15 @@ final class GameLauncher {
                     }
                     // N64: se il core si chiude subito con la resa grafica su scheda video (GLideN64),
                     // si riprova da solo con la resa software (Angrylion) e la scelta resta salvata.
+                    // PlayStation HD: se SwanStation non parte, si torna da soli a PCSX ReARMed (qualità originale).
+                    if emulator == .swanstation, quick, proc.terminationStatus != 0 || self.logShowsFailure() {
+                        AppLog.write("PlayStation: SwanStation non è partito (codice \(proc.terminationStatus)), torno a PCSX ReARMed")
+                        GameSettings.ps1Quality = .original
+                        self.running = nil
+                        self.process = nil
+                        self.launch(game, extraArguments: extraArguments, completion: completion)
+                        return
+                    }
                     if game.system == .n64, quick, proc.terminationStatus != 0, GameSettings.n64Renderer == .gpu {
                         AppLog.write("N64: GLideN64 si è chiuso (codice \(proc.terminationStatus)), riprovo con la resa software Angrylion")
                         GameSettings.n64Renderer = .software

@@ -182,4 +182,20 @@ final class GameSettingsTests: XCTestCase {
         XCTAssertEqual(GameSettings.n64CoreOptions(.gpu)["mupen64plus-rdp-plugin"], "gliden64")
         XCTAssertEqual(GameSettings.n64CoreOptions(.software)["mupen64plus-rsp-plugin"], "cxd4")
     }
+
+    func testSmoothFilterAndPS1HD() throws {
+        let e = GameSettings.retroArchEntries(volume: 100, filter: .smooth, integer: false)
+        XCTAssertEqual(e["video_smooth"], "true")
+        XCTAssertEqual(e["video_shader_enable"], "false")
+        XCTAssertEqual(GameSettings.swanstationCoreOptions(.hd3x)["swanstation_GPU_ResolutionScale"], "3")
+
+        let sys = FileManager.default.temporaryDirectory.appendingPathComponent("ps1bios-\(UUID())", isDirectory: true)
+        try FileManager.default.createDirectory(at: sys, withIntermediateDirectories: true)
+        XCTAssertFalse(PS1Bios.prepareForSwanStation(system: sys))
+        try Data([1, 2, 3]).write(to: sys.appendingPathComponent("scph1001.bin"))
+        XCTAssertTrue(PS1Bios.prepareForSwanStation(system: sys))
+        for n in PS1Bios.swanstationNames {
+            XCTAssertEqual(try Data(contentsOf: sys.appendingPathComponent(n)), Data([1, 2, 3]))
+        }
+    }
 }

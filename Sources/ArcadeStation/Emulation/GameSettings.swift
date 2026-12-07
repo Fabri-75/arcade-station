@@ -4,11 +4,12 @@ import Foundation
 enum GameSettings {
     /// Filtri video (shader GLSL inclusi in RetroArch, leggeri abbastanza per la Iris Pro dell'iMac 2013).
     enum VideoFilter: String, CaseIterable {
-        case none, scanlines, crtEasymode, crtGeom, crtLottes
+        case none, smooth, scanlines, crtEasymode, crtGeom, crtLottes
 
         var title: String {
             switch self {
             case .none: return "Nessuno – pixel nitidi"
+            case .smooth: return "Morbido – pixel ammorbiditi"
             case .scanlines: return "Scanline"
             case .crtEasymode: return "CRT leggero"
             case .crtGeom: return "CRT con schermo curvo"
@@ -19,7 +20,7 @@ enum GameSettings {
         /// Percorso relativo alla cartella degli shader.
         var presetPath: String? {
             switch self {
-            case .none: return nil
+            case .none, .smooth: return nil
             case .scanlines: return "shaders_glsl/scanlines/scanline.glslp"
             case .crtEasymode: return "shaders_glsl/crt/crt-easymode.glslp"
             case .crtGeom: return "shaders_glsl/crt/crt-geom.glslp"
@@ -37,6 +38,41 @@ enum GameSettings {
     static var n64Renderer: N64Renderer {
         get { N64Renderer(rawValue: d.string(forKey: "n64Renderer") ?? "") ?? .gpu }
         set { d.set(newValue.rawValue, forKey: "n64Renderer") }
+    }
+
+    /// Qualità video della PlayStation: emulatore originale (PCSX ReARMed, funziona anche senza BIOS)
+    /// oppure SwanStation in alta definizione (grafica 3D a 2× o 3×, poligoni stabili), che richiede un BIOS originale.
+    enum PS1Quality: String, CaseIterable {
+        case original, hd2x, hd3x
+        var title: String {
+            switch self {
+            case .original: return "Originale (PCSX ReARMed, anche senza BIOS)"
+            case .hd2x: return "Alta definizione 2× (SwanStation, serve il BIOS)"
+            case .hd3x: return "Alta definizione 3× (SwanStation, serve il BIOS)"
+            }
+        }
+        var scale: Int { self == .hd3x ? 3 : 2 }
+    }
+
+    static var ps1Quality: PS1Quality {
+        get { PS1Quality(rawValue: d.string(forKey: "ps1Quality") ?? "") ?? .hd2x }
+        set { d.set(newValue.rawValue, forKey: "ps1Quality") }
+    }
+
+    /// Opzioni di SwanStation (nomi dei BIOS: quelli preparati da PS1Bios nella cartella di sistema).
+    static func swanstationCoreOptions(_ q: PS1Quality = ps1Quality) -> [String: String] {
+        [
+            "swanstation_GPU_Renderer": "OpenGL",
+            "swanstation_GPU_ResolutionScale": "\(q.scale)",
+            "swanstation_GPU_TrueColor": "true",
+            "swanstation_GPU_PGXPEnable": "true",
+            "swanstation_GPU_TextureFilter": "Nearest",
+            "swanstation_CPU_ExecutionMode": "Recompiler",
+            "swanstation_CDROM_RegionCheck": "false",
+            "swanstation_BIOS_PathNTSCU": "scph5501.bin",
+            "swanstation_BIOS_PathNTSCJ": "scph5500.bin",
+            "swanstation_BIOS_PathPAL": "scph5502.bin",
+        ]
     }
 
     /// Opzioni del core Mupen64Plus-Next per la resa scelta.
@@ -77,7 +113,8 @@ enum GameSettings {
         [
             "audio_volume": String(format: "%.1f", decibels(forPercent: volume)),
             "audio_mute_enable": volume <= 0 ? "true" : "false",
-            "video_shader_enable": filter == .none ? "false" : "true",
+            "video_shader_enable": filter.presetPath == nil ? "false" : "true",
+            "video_smooth": filter == .smooth ? "true" : "false",
             "video_scale_integer": integer ? "true" : "false",
             // Salvataggi di stato: ogni salvataggio crea un nuovo slot, il caricamento prende l'ultimo.
             "savestate_auto_index": "true",

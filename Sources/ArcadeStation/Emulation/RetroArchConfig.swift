@@ -121,6 +121,7 @@ enum RetroArchConfig {
         ]
         for (k, v) in defaults where options[k] == nil { options[k] = v }
         for (k, v) in GameSettings.n64CoreOptions() { options[k] = v }
+        for (k, v) in GameSettings.swanstationCoreOptions() { options[k] = v }
         try serialize(options).write(to: coreOptionsFile, atomically: true, encoding: .utf8)
     }
 

@@ -4,11 +4,11 @@
 # PlayStation (PCSX ReARMed), Nintendo (Nestopia, Snes9x, Mupen64Plus-Next, Gambatte, mGBA, DeSmuME), Sega (Genesis Plus GX).
 # Tutti verificati con scripts/probe_emulators.sh: richiedono macOS 10.15 o precedente.
 set -euo pipefail
-CORES="fbneo mame2003_plus vice_x64sc pcsx_rearmed nestopia snes9x mupen64plus_next gambatte mgba desmume genesis_plus_gx"
+CORES="fbneo mame2003_plus vice_x64sc pcsx_rearmed nestopia snes9x mupen64plus_next gambatte mgba desmume genesis_plus_gx swanstation"
 cd "$(dirname "$0")/.."
 RA_VERSION=1.22.2
 OUT=build/Emulators
-STAMP="retroarch-$RA_VERSION-portable-signed-console1"
+STAMP="retroarch-$RA_VERSION-portable-signed-console2"
 if [ -f "$OUT/VERSION" ] && grep -q "^$STAMP" "$OUT/VERSION" && [ -x "$OUT/RetroArch.app/Contents/MacOS/RetroArch" ]; then
   echo "Emulatori già pronti: $(cat "$OUT/VERSION")"; exit 0
 fi

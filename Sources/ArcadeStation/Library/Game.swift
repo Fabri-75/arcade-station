@@ -121,6 +121,7 @@ enum EmulatorKind: String, Codable, CaseIterable {
     case mgba          // Game Boy Advance
     case desmume       // Nintendo DS
     case genesisPlus   // Genesis Plus GX: Master System, Mega Drive, Game Gear
+    case swanstation   // SwanStation: PlayStation in alta definizione (serve il BIOS)
 
     var displayName: String {
         switch self {
@@ -135,6 +136,7 @@ enum EmulatorKind: String, Codable, CaseIterable {
         case .mgba: return "mGBA (Game Boy Advance)"
         case .desmume: return "DeSmuME (Nintendo DS)"
         case .genesisPlus: return "Genesis Plus GX (Sega)"
+        case .swanstation: return "SwanStation (PlayStation HD)"
         }
     }
 
@@ -152,6 +154,7 @@ enum EmulatorKind: String, Codable, CaseIterable {
         case .mgba: return "mgba"
         case .desmume: return "desmume"
         case .genesisPlus: return "genesis_plus_gx"
+        case .swanstation: return "swanstation"
         }
     }
 }
