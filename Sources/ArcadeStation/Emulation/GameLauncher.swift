@@ -66,6 +66,16 @@ final class GameLauncher {
                     if proc.terminationStatus != 0 || (quick && extraArguments.isEmpty && self.logShowsFailure()) {
                         err = "L'emulatore si è chiuso subito (codice \(proc.terminationStatus)).\n\n" + self.logTail()
                     }
+                    // N64: se il core si chiude subito con la resa grafica su scheda video (GLideN64),
+                    // si riprova da solo con la resa software (Angrylion) e la scelta resta salvata.
+                    if game.system == .n64, quick, proc.terminationStatus != 0, GameSettings.n64Renderer == .gpu {
+                        AppLog.write("N64: GLideN64 si è chiuso (codice \(proc.terminationStatus)), riprovo con la resa software Angrylion")
+                        GameSettings.n64Renderer = .software
+                        self.running = nil
+                        self.process = nil
+                        self.launch(game, extraArguments: extraArguments, completion: completion)
+                        return
+                    }
                     self.finish(game, code: proc.terminationStatus, error: err, completion: completion)
                 }
             }

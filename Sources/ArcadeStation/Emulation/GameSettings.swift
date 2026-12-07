@@ -30,6 +30,21 @@ enum GameSettings {
 
     private static let d = UserDefaults.standard
 
+    /// Resa grafica del Nintendo 64: scheda video (GLideN64, veloce) o software (Angrylion, più lenta ma
+    /// non dipende dalla scheda video). Si passa da sola al software se GLideN64 si chiude all'avvio.
+    enum N64Renderer: String { case gpu, software }
+
+    static var n64Renderer: N64Renderer {
+        get { N64Renderer(rawValue: d.string(forKey: "n64Renderer") ?? "") ?? .gpu }
+        set { d.set(newValue.rawValue, forKey: "n64Renderer") }
+    }
+
+    /// Opzioni del core Mupen64Plus-Next per la resa scelta.
+    static func n64CoreOptions(_ r: N64Renderer = n64Renderer) -> [String: String] {
+        r == .gpu ? ["mupen64plus-rdp-plugin": "gliden64", "mupen64plus-rsp-plugin": "hle"]
+                  : ["mupen64plus-rdp-plugin": "angrylion", "mupen64plus-rsp-plugin": "cxd4"]
+    }
+
     static var videoFilter: VideoFilter {
         get { VideoFilter(rawValue: d.string(forKey: "videoFilter") ?? "") ?? .none }
         set { d.set(newValue.rawValue, forKey: "videoFilter") }

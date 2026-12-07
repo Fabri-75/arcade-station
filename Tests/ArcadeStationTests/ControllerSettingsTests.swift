@@ -177,4 +177,9 @@ final class GameSettingsTests: XCTestCase {
         XCTAssertEqual(ControllerSettings.analogEntries(for: .snes)["input_player2_analog_dpad_mode"], "1")
         XCTAssertEqual(ControllerSettings.analogEntries(for: .n64)["input_player1_analog_dpad_mode"], "0")
     }
+
+    func testN64RendererOptions() {
+        XCTAssertEqual(GameSettings.n64CoreOptions(.gpu)["mupen64plus-rdp-plugin"], "gliden64")
+        XCTAssertEqual(GameSettings.n64CoreOptions(.software)["mupen64plus-rsp-plugin"], "cxd4")
+    }
 }

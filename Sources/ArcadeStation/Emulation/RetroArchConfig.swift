@@ -49,6 +49,8 @@ enum RetroArchConfig {
             "screenshot_directory": screenshotsDirectory.path,
             "system_directory": systemDirectory.path,
             "core_options_path": coreOptionsFile.path,
+            // Un solo file di opzioni per tutti i core: le impostazioni scritte dall'app valgono sempre.
+            "global_core_options": "true",
             "libretro_directory": EmulatorInstaller.coresDirectory.path,
             "joypad_autoconfig_dir": EmulatorInstaller.assetsDirectory.appendingPathComponent("autoconfig").path,
             "libretro_info_path": EmulatorInstaller.assetsDirectory.appendingPathComponent("info").path,
@@ -118,6 +120,7 @@ enum RetroArchConfig {
             "vice_joyport": "2",
         ]
         for (k, v) in defaults where options[k] == nil { options[k] = v }
+        for (k, v) in GameSettings.n64CoreOptions() { options[k] = v }
         try serialize(options).write(to: coreOptionsFile, atomically: true, encoding: .utf8)
     }
 
